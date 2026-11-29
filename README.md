@@ -18,13 +18,15 @@ Every milestone is explained simply on the [TYCJ YouTube channel](https://www.yo
 | M3 | Deals pipeline (live drag-and-drop board, your own currency) | ✅ Done |
 | M4 | Activity timeline, tasks, 8 am reminder emails | ✅ Done |
 | M5 | Search (Ctrl+K), CSV import and export | ✅ Done |
-| M6 | Roles, audit log & security pass (OWASP, rate limits) | ⏳ Next |
-| M7 | Billing (Free and Pro) | |
+| M6 | Roles, audit log & security pass (OWASP, rate limits, bot check) | ✅ Done |
+| M7 | Billing (Free and Pro) | ⏳ Next |
 | M8 | Reports & dashboard | |
 | M9 | AI helpers | |
 | M10 | Polish & launch | |
 
 ▶ Episode 1 (M0–M3): https://youtu.be/BDO4pfKwZxk
+
+Security: see [SECURITY.md](SECURITY.md) for the OWASP Top 10 review.
 
 ## How it's built
 
