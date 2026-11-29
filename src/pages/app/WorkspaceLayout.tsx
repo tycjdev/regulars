@@ -153,9 +153,14 @@ function Shell({ base, pro, workspace, workspaces, myRole, email, onSwitch, chil
 
       <aside id="sidebar" className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col bg-ink text-white transition-transform duration-200 lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:translate-x-0 lg:transition-[width] ${
         open ? 'translate-x-0' : '-translate-x-full'} ${mini ? 'lg:w-[84px]' : 'lg:w-64'}`}>
-        <div className={`flex items-center gap-3 px-5 pb-4 pt-5 ${center}`}>
+        <div className={`flex items-center gap-3 px-5 pb-4 pt-5 ${mini ? 'lg:flex-col lg:gap-2 lg:px-0' : ''}`}>
           <Link to="/app" className="shrink-0" aria-label="Regulars app home"><Logo size={34} /></Link>
           <span className={`text-lg font-bold ${mini ? 'lg:hidden' : ''}`}>Regulars</span>
+          {/* Desktop: fold the sidebar down to icons (or back). Icon only, at the top, like most web apps. */}
+          <button type="button" onClick={toggle} aria-label={mini ? 'Expand sidebar' : 'Collapse sidebar'} title={mini ? 'Expand sidebar' : 'Collapse sidebar'}
+            className={`hidden rounded-lg p-1.5 text-white/45 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand lg:inline-flex ${mini ? '' : 'ml-auto'}`}>
+            {mini ? <PanelLeftOpen size={20} aria-hidden="true" /> : <PanelLeftClose size={20} aria-hidden="true" />}
+          </button>
           <button type="button" onClick={() => setOpen(false)} aria-label="Close menu"
             className="ml-auto rounded-lg p-1.5 text-white/70 hover:bg-white/10 lg:hidden"><X size={20} aria-hidden="true" /></button>
         </div>
@@ -205,10 +210,6 @@ function Shell({ base, pro, workspace, workspaces, myRole, email, onSwitch, chil
           <button type="button" onClick={() => void signOut()} title={mini ? 'Log out' : undefined}
             className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold text-white/60 hover:bg-white/5 hover:text-white ${center}`}>
             <LogOut size={18} aria-hidden="true" /><span className={mini ? 'lg:sr-only' : ''}>Log out</span>
-          </button>
-          <button type="button" onClick={toggle} aria-label={mini ? 'Expand sidebar' : 'Collapse sidebar'}
-            className={`mt-1 hidden w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold text-white/40 hover:bg-white/5 hover:text-white lg:flex ${center}`}>
-            {mini ? <PanelLeftOpen size={18} aria-hidden="true" /> : <><PanelLeftClose size={18} aria-hidden="true" />Collapse</>}
           </button>
         </div>
       </aside>
