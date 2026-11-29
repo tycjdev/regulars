@@ -13,6 +13,7 @@ const api = vi.hoisted(() => ({
   cancelInvite: vi.fn(),
   removeMember: vi.fn(),
   syncSeats: vi.fn(),
+  getBilling: vi.fn(() => Promise.resolve({ plan: 'free', subscription: null })),
   inviteLink: (t: string) => t,
   searchWorkspace: vi.fn(),
 }))

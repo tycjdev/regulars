@@ -13,6 +13,7 @@ const api = vi.hoisted(() => ({
   cancelInvite: vi.fn(),
   removeMember: vi.fn(),
   syncSeats: vi.fn(),
+  getBilling: vi.fn(() => Promise.resolve({ plan: 'free', subscription: null })),
   getInvite: vi.fn(),
   acceptInvite: vi.fn(),
   inviteLink: (t: string) => `https://crm.tycj.dev/invite/${t}`,
@@ -123,6 +124,18 @@ describe('creating a workspace', () => {
 })
 
 describe('team page', () => {
+  it('on Pro, warns that an invite adds a paid seat, with the new total', async () => {
+    api.getBilling.mockResolvedValueOnce({ plan: 'pro', subscription: null })
+    renderTeam('owner')
+    expect(await screen.findByRole('note')).toHaveTextContent('This adds a seat when they join: +$9 / month ($18 in total for 2 people)')
+  })
+
+  it('on Free, says nothing about cost', async () => {
+    renderTeam('owner')
+    await screen.findByRole('heading', { name: 'Invite someone' })
+    expect(screen.queryByRole('note')).not.toBeInTheDocument()
+  })
+
   it('lets the owner create an invite and copy its link', async () => {
     const inv: Invite = { id: 'i1', workspace_id: CAFE.id, email: 'ana@cornercafe.test', role: 'member', token: 'tok-1', created_at: '', expires_at: '2026-12-06', accepted_at: null }
     api.createInvite.mockResolvedValue(inv)

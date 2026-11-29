@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
-import { Check, Copy, Mail, UserMinus, UserPlus } from 'lucide-react'
-import { cancelInvite, changeRole, createInvite, inviteLink, listInvites, removeMember, syncSeats } from '../../lib/api'
+import { Check, Copy, CreditCard, Mail, UserMinus, UserPlus } from 'lucide-react'
+import { cancelInvite, changeRole, createInvite, getBilling, inviteLink, listInvites, removeMember, syncSeats } from '../../lib/api'
+import { PRO_PRICE_PER_USER } from '../../lib/paddle'
 import { useAuth } from '../../lib/auth'
 import { ROLE_LABEL, canManageTeam, type Invite, type Role } from '../../lib/types'
 import { Alert, Avatar, Button, Chip, PageHeader, SelectField, TextField, messageOf } from '../../components/ui'
@@ -43,6 +44,7 @@ export default function Team() {
   const [error, setError] = useState<string | null>(null)
   const [justInvited, setJustInvited] = useState<Invite | null>(null)
   const [busy, setBusy] = useState(false)
+  const [pro, setPro] = useState(false)
 
   const loadInvites = useCallback(async () => {
     if (manager) setInvites(await listInvites(workspace.id))
@@ -51,6 +53,11 @@ export default function Team() {
   useEffect(() => {
     loadInvites().catch((e) => setError(messageOf(e)))
   }, [loadInvites])
+
+  // On Pro every person is a paid seat, so say what an invite will cost before it's sent.
+  useEffect(() => {
+    if (manager) getBilling(workspace.id).then((b) => setPro(b.plan === 'pro')).catch(() => setPro(false))
+  }, [manager, workspace.id])
 
   async function onInvite(e: FormEvent) {
     e.preventDefault()
@@ -108,6 +115,12 @@ export default function Team() {
             <Button type="submit" disabled={busy || !emailLooksValid}>{busy ? 'Creating…' : 'Create invite'}</Button>
           </form>
           <p className="mt-3 text-xs text-sub"><span className="font-mono font-semibold uppercase text-ink">{ROLE_LABEL[role]}</span> · {ROLE_HELP[role]}</p>
+          {pro && (
+            <p role="note" className="mt-4 flex items-start gap-2 rounded-xl border-2 border-amber/40 bg-amber/10 px-4 py-3 text-sm text-ink">
+              <CreditCard size={18} className="mt-0.5 shrink-0 text-amber-dark" aria-hidden="true" />
+              <span>This adds a seat when they join: <strong>+${PRO_PRICE_PER_USER} / month</strong> (${PRO_PRICE_PER_USER * (members.length + 1)} in total for {members.length + 1} people). This month is charged only for the days left.</span>
+            </p>
+          )}
           {justInvited && (
             <div className="mt-5 space-y-3">
               <Alert tone="success">
