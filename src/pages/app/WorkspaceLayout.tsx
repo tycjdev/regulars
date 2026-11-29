@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate, useOutletContext, useParams } from 'react-router'
-import { Home, LogOut, Users } from 'lucide-react'
+import { Building2, Contact, Home, LogOut, Users } from 'lucide-react'
 import { listMembers, listWorkspaces } from '../../lib/api'
 import { signOut, useAuth } from '../../lib/auth'
 import type { Member, Role, Workspace } from '../../lib/types'
@@ -62,7 +62,7 @@ export default function WorkspaceLayout() {
   }
 
   const tab = ({ isActive }: { isActive: boolean }) =>
-    `relative inline-flex items-center gap-2 px-1 py-3.5 text-sm font-semibold transition-colors after:absolute after:inset-x-0 after:-bottom-px after:h-[3px] after:rounded-full after:content-[''] ${
+    `relative inline-flex shrink-0 items-center gap-2 px-1 py-3.5 text-sm font-semibold transition-colors after:absolute after:inset-x-0 after:-bottom-px after:h-[3px] after:rounded-full after:content-[''] ${
       isActive ? 'text-white after:bg-amber' : 'text-white/60 after:bg-transparent hover:text-white'
     }`
 
@@ -89,8 +89,10 @@ export default function WorkspaceLayout() {
             </button>
           </div>
         </div>
-        <nav aria-label="Workspace" className="mx-auto mt-1 flex max-w-6xl items-center gap-6 px-4 sm:px-6">
+        <nav aria-label="Workspace" className="mx-auto mt-1 flex max-w-6xl items-center gap-5 overflow-x-auto px-4 sm:gap-6 sm:px-6">
           <NavLink end to={`/app/w/${workspace.id}`} className={tab}><Home size={16} aria-hidden="true" />Home</NavLink>
+          <NavLink to={`/app/w/${workspace.id}/contacts`} className={tab}><Contact size={16} aria-hidden="true" />Contacts</NavLink>
+          <NavLink to={`/app/w/${workspace.id}/companies`} className={tab}><Building2 size={16} aria-hidden="true" />Companies</NavLink>
           <NavLink to={`/app/w/${workspace.id}/team`} className={tab}><Users size={16} aria-hidden="true" />Team</NavLink>
         </nav>
       </header>

@@ -1,6 +1,6 @@
-import { forwardRef, useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
+import { forwardRef, useId, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import { Link } from 'react-router'
-import { Check } from 'lucide-react'
+import { Check, X } from 'lucide-react'
 import { Logo } from './Logo'
 
 /* ------------------------------------------------------------------ buttons */
@@ -14,14 +14,14 @@ const VARIANTS: Record<Variant, string> = {
 }
 const SIZES = { md: 'px-5 py-3 text-[15px]', sm: 'px-3.5 py-2 text-sm' }
 
+/** Button styles, also used on links that look like buttons. */
+// eslint-disable-next-line react-refresh/only-export-components
+export const buttonClass = (variant: Variant = 'primary', size: keyof typeof SIZES = 'md') =>
+  `inline-flex items-center justify-center gap-2 rounded-xl font-bold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/25 disabled:cursor-not-allowed ${VARIANTS[variant]} ${SIZES[size]}`
+
 export function Button({ variant = 'primary', size = 'md', className = '', ...props }:
   ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: keyof typeof SIZES }) {
-  return (
-    <button
-      className={`inline-flex items-center justify-center gap-2 rounded-xl font-bold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/25 disabled:cursor-not-allowed ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
-      {...props}
-    />
-  )
+  return <button className={`${buttonClass(variant, size)} ${className}`} {...props} />
 }
 
 /* ------------------------------------------------------------------ form fields */
@@ -52,7 +52,75 @@ export function SelectField({ label, children, className = '', ...props }: Selec
   )
 }
 
+export function TextArea({ label, className = '', ...props }: TextareaHTMLAttributes<HTMLTextAreaElement> & { label: string }) {
+  const id = useId()
+  return (
+    <div className={className}>
+      <label htmlFor={id} className="mb-2 block text-sm font-semibold">{label}</label>
+      <textarea id={id} rows={4} className={`${FIELD} resize-y leading-relaxed`} {...props} />
+    </div>
+  )
+}
+
+/** Type a tag and press Enter or comma. Backspace on an empty box removes the last one. */
+export function TagInput({ label, value, onChange, suggestions = [], disabled }:
+  { label: string; value: string[]; onChange: (tags: string[]) => void; suggestions?: string[]; disabled?: boolean }) {
+  const id = useId()
+  const [draft, setDraft] = useState('')
+  const add = (raw: string) => {
+    const t = raw.trim().toLowerCase().slice(0, 30)
+    if (t && !value.includes(t) && value.length < 20) onChange([...value, t])
+    setDraft('')
+  }
+  const unused = suggestions.filter((s) => !value.includes(s)).slice(0, 8)
+  return (
+    <div>
+      <label htmlFor={id} className="mb-2 block text-sm font-semibold">{label}</label>
+      <div className={`flex flex-wrap items-center gap-2 rounded-xl border-2 border-line bg-white px-3 py-2.5 focus-within:border-brand focus-within:ring-4 focus-within:ring-brand/15 ${disabled ? 'opacity-70' : ''}`}>
+        {value.map((t) => (
+          <span key={t} className="inline-flex items-center gap-1 rounded-lg bg-brand-tint py-1 pl-2.5 pr-1.5 font-mono text-xs font-semibold text-brand-dark">
+            {t}
+            {!disabled && (
+              <button type="button" onClick={() => onChange(value.filter((x) => x !== t))} className="rounded p-0.5 hover:bg-brand/15" aria-label={`Remove tag ${t}`}>
+                <X size={12} strokeWidth={3} aria-hidden="true" />
+              </button>
+            )}
+          </span>
+        ))}
+        {!disabled && (
+          <input id={id} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={value.length ? '' : 'vip, wholesale…'}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add(draft) }
+              else if (e.key === 'Backspace' && !draft && value.length) onChange(value.slice(0, -1))
+            }}
+            onBlur={() => draft && add(draft)}
+            className="min-w-[8rem] flex-1 bg-transparent py-0.5 text-[15px] outline-none placeholder:text-mute/70" />
+        )}
+      </div>
+      {!disabled && unused.length > 0 && (
+        <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-mute">
+          Used before:
+          {unused.map((s) => (
+            <button key={s} type="button" onClick={() => add(s)} className="rounded-md bg-soft px-2 py-0.5 font-mono font-semibold text-sub hover:bg-brand-tint hover:text-brand-dark">+ {s}</button>
+          ))}
+        </p>
+      )}
+    </div>
+  )
+}
+
 /* ------------------------------------------------------------------ feedback */
+export function EmptyState({ icon, title, children, action }: { icon: ReactNode; title: string; children: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="rounded-[20px] border-2 border-dashed border-ink/15 bg-white/60 px-6 py-14 text-center">
+      <span className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-tint text-brand">{icon}</span>
+      <h2 className="mt-5 text-xl font-bold">{title}</h2>
+      <p className="mx-auto mt-2 max-w-md text-[15px] leading-relaxed text-sub">{children}</p>
+      {action && <div className="mt-6 flex justify-center">{action}</div>}
+    </div>
+  )
+}
+
 export function Alert({ tone = 'error', children }: { tone?: 'error' | 'success' | 'info'; children: ReactNode }) {
   const tones = {
     error: 'border-red-200 bg-red-50 text-red-900 before:bg-red-500',

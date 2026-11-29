@@ -5,7 +5,6 @@ import { canManageTeam } from '../../lib/types'
 import { Avatar, PageHeader } from '../../components/ui'
 
 const SOON = [
-  { icon: Contact, title: 'Contacts', text: 'Your customer list, with tags and your own fields.', when: 'M2' },
   { icon: SquareKanban, title: 'Deals', text: 'The drag-and-drop pipeline, in your own currency.', when: 'M3' },
 ]
 
@@ -20,6 +19,16 @@ export default function WorkspaceHome() {
       />
 
       <div className="grid gap-5 md:grid-cols-3">
+        <Link to={`/app/w/${workspace.id}/contacts`}
+          className="card group flex flex-col p-7 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-[3px] hover:border-brand/40 hover:shadow-card-hover motion-reduce:hover:translate-y-0">
+          <span className="inline-flex h-12 w-12 items-center justify-center rounded-[14px] bg-amber text-ink"><Contact size={24} aria-hidden="true" /></span>
+          <h2 className="mt-5 text-lg font-bold">Contacts & companies</h2>
+          <p className="mt-2 flex-1 text-[15px] leading-relaxed text-sub">Your customer list: who they are, where they work, and what you know about them.</p>
+          <span className="mt-6 inline-flex items-center justify-end gap-1 text-sm font-bold text-brand">
+            Open <ArrowRight size={16} className="transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+          </span>
+        </Link>
+
         <Link to={`/app/w/${workspace.id}/team`}
           className="card group flex flex-col p-7 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-[3px] hover:border-brand/40 hover:shadow-card-hover motion-reduce:hover:translate-y-0">
           <span className="inline-flex h-12 w-12 items-center justify-center rounded-[14px] bg-brand text-white"><Users size={24} aria-hidden="true" /></span>

@@ -42,3 +42,45 @@ export const ROLE_LABEL: Record<Role, string> = {
 }
 
 export const canManageTeam = (role: Role | undefined) => role === 'owner' || role === 'admin'
+
+/** Owners, admins and members can add and edit customers; viewers can only look. */
+export const canEdit = (role: Role | undefined) => role === 'owner' || role === 'admin' || role === 'member'
+
+export interface Organization {
+  id: string
+  workspace_id: string
+  name: string
+  website: string | null
+  phone: string | null
+  notes: string | null
+  tags: string[]
+  created_at: string
+  updated_at: string
+}
+
+export interface Contact {
+  id: string
+  workspace_id: string
+  name: string
+  email: string | null
+  phone: string | null
+  title: string | null
+  organization_id: string | null
+  notes: string | null
+  tags: string[]
+  custom: Record<string, string>
+  created_at: string
+  updated_at: string
+}
+
+export type FieldKind = 'text' | 'number' | 'date'
+export interface CustomField {
+  id: string
+  workspace_id: string
+  label: string
+  kind: FieldKind
+  position: number
+}
+
+export type ContactInput = Pick<Contact, 'name' | 'email' | 'phone' | 'title' | 'organization_id' | 'notes' | 'tags' | 'custom'>
+export type OrganizationInput = Pick<Organization, 'name' | 'website' | 'phone' | 'notes' | 'tags'>
