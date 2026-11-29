@@ -8,6 +8,9 @@ import { currencySymbol, money, shortDate } from '../../lib/format'
 import { Alert, Button, EmptyState, SelectField, Spinner, TextArea, TextField, messageOf } from '../../components/ui'
 import { useWorkspace } from './WorkspaceLayout'
 
+/** yyyy-mm-dd in the viewer's own calendar, for a date input. */
+const localDay = (iso: string) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+
 export default function DealEdit() {
   const { dealId } = useParams()
   const isNew = !dealId
@@ -20,7 +23,7 @@ export default function DealEdit() {
   const currency = workspace.currency
 
   const [deal, setDeal] = useState<Deal | null | undefined>(isNew ? null : undefined)
-  const [form, setForm] = useState<DealInput>({ title: '', value: null, stage_id: params.get('stage') ?? '', contact_id: params.get('contact'), organization_id: null, expected_close: null, notes: null })
+  const [form, setForm] = useState<DealInput>({ title: '', value: null, stage_id: params.get('stage') ?? '', contact_id: params.get('contact'), organization_id: null, expected_close: null, notes: null, closed_at: null })
   const [amount, setAmount] = useState('')
   const [stages, setStages] = useState<Stage[]>([])
   const [contacts, setContacts] = useState<Contact[]>([])
@@ -39,7 +42,7 @@ export default function DealEdit() {
         else {
           setDeal(d)
           if (d) {
-            setForm({ title: d.title, value: d.value, stage_id: d.stage_id, contact_id: d.contact_id, organization_id: d.organization_id, expected_close: d.expected_close, notes: d.notes })
+            setForm({ title: d.title, value: d.value, stage_id: d.stage_id, contact_id: d.contact_id, organization_id: d.organization_id, expected_close: d.expected_close, notes: d.notes, closed_at: d.closed_at ?? null })
             setAmount(d.value === null ? '' : String(d.value))
           }
         }
@@ -134,6 +137,13 @@ export default function DealEdit() {
                 {stages.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </SelectField>
             </div>
+            {stage && stage.kind !== 'open' && (
+              <div className="sm:max-w-[50%] sm:pr-2.5">
+                <TextField label={stage.kind === 'won' ? 'Won on' : 'Lost on'} type="date" max={localDay(new Date().toISOString())}
+                  value={form.closed_at ? localDay(form.closed_at) : ''} onChange={(e) => set('closed_at', e.target.value ? `${e.target.value}T12:00:00Z` : null)} />
+                <p className="mt-1.5 text-xs text-mute">Filled in automatically when the deal moves here. Change it if that was a mistake, or it really closed earlier. {form.closed_at ? '' : 'Leave it empty for today.'}</p>
+              </div>
+            )}
           </section>
 
           <section className="card space-y-5 p-6 sm:p-8">

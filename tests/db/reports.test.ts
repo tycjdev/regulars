@@ -70,4 +70,33 @@ describe('the business report', () => {
     expect(await report(LEO, bakery)).toMatchObject({ open_value: 0, open_count: 0 })
     await expect(as(db, null, () => rows('select public.workspace_report($1)', [cafe]))).rejects.toThrow(/permission denied/)
   })
+
+  it('a person can correct the closed date, but not set one in the future, and the log records it', async () => {
+    const won = await stage(cafe, 'won')
+    const id = await deal('Catering', 9000, won)
+    await as(db, MAYA, () => rows("update public.deals set closed_at = '2026-11-12T12:00:00Z' where id = $1", [id]))
+    const at = await as(db, MAYA, async () => (await one('select closed_at from public.deals where id = $1', [id])).closed_at as Date)
+    expect(at.toISOString()).toBe('2026-11-12T12:00:00.000Z')
+    await expect(as(db, MAYA, () => rows("update public.deals set closed_at = now() + interval '10 days' where id = $1", [id]))).rejects.toThrow(/can't be in the future/)
+    const entry = await as(db, MAYA, () => one("select changes from public.audit_log where entity = 'deal' and action = 'update' order by id desc limit 1"))
+    expect(Object.keys(entry.changes as object)).toContain('closed_at')
+  })
+
+  it('an open deal never keeps a closed date, and a closed deal always has one', async () => {
+    const open = await stage(cafe, 'open'); const won = await stage(cafe, 'won')
+    const a = await deal('Still talking', 100, open)
+    await as(db, MAYA, () => rows("update public.deals set closed_at = '2026-11-01T12:00:00Z' where id = $1", [a]))
+    expect(await as(db, MAYA, async () => (await one('select closed_at from public.deals where id = $1', [a])).closed_at)).toBeNull()
+    const b = await deal('Done deal', 100, won)
+    await as(db, MAYA, () => rows('update public.deals set closed_at = null where id = $1', [b]))
+    expect(await as(db, MAYA, async () => (await one('select closed_at from public.deals where id = $1', [b])).closed_at)).not.toBeNull()
+  })
+
+  it('moving a deal to Won with a date typed in the same save keeps that date', async () => {
+    const open = await stage(cafe, 'open'); const won = await stage(cafe, 'won')
+    const id = await deal('Late paperwork', 700, open)
+    await as(db, MAYA, () => rows("update public.deals set stage_id = $1, closed_at = '2026-11-20T12:00:00Z' where id = $2", [won, id]))
+    const at = await as(db, MAYA, async () => (await one('select closed_at from public.deals where id = $1', [id])).closed_at as Date)
+    expect(at.toISOString()).toBe('2026-11-20T12:00:00.000Z')
+  })
 })

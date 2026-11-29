@@ -153,6 +153,22 @@ describe('the deal page', () => {
     expect(screen.getByText(/Use a number/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Add deal' })).toBeDisabled()
   })
+  it('a won deal shows when it was won, and the date can be corrected', async () => {
+    api.getDeal.mockResolvedValue(deal('d-3', 'Daily lattes', 3, 6200, { closed_at: '2026-11-29T12:00:00Z' }))
+    api.saveDeal.mockResolvedValue(deal('d-3', 'Daily lattes', 3, 6200))
+    renderAt('/app/w/ws-cafe/deals/d-3')
+    const won = await screen.findByLabelText('Won on')
+    expect(won).toHaveValue('2026-11-29')
+    await userEvent.clear(won); await userEvent.type(won, '2026-11-12')
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(api.saveDeal).toHaveBeenCalledWith(CAFE.id, expect.objectContaining({ closed_at: '2026-11-12T12:00:00Z' }), MAYA.id, 'd-3'))
+  })
+
+  it('an open deal has no closed date field', async () => {
+    renderAt('/app/w/ws-cafe/deals/new?stage=s-1')
+    await screen.findByLabelText('What are you selling?')
+    expect(screen.queryByLabelText(/won on|lost on/i)).not.toBeInTheDocument()
+  })
 })
 
 describe('workspace settings', () => {

@@ -2,29 +2,39 @@
 -- deals by stage, and new contacts per week. Computed by the database with the caller's own rights, so a report can
 -- only ever count the caller's own workspace.
 
--- When a deal was won or lost. Set by the database whenever a deal moves into a Won or Lost stage, cleared if it
--- moves back to an open stage, so "won in the last 30 days" and the win rate don't depend on the app remembering.
+-- When a deal was won or lost. Set automatically when a deal moves into a Won or Lost stage and cleared if it moves
+-- back to an open stage, so "won in the last 30 days" doesn't depend on the app remembering. A person can correct it
+-- (an accidental drag, or a deal that really closed last week); the audit log records every correction.
 alter table public.deals add column closed_at timestamptz;
+grant update (closed_at) on public.deals to authenticated;  -- members who may edit a deal may correct its date
 
 create function public.set_deal_closed_at()
 returns trigger language plpgsql set search_path = '' as $$
 declare
   new_kind public.stage_kind := (select s.kind from public.pipeline_stages s where s.id = new.stage_id);
   old_kind public.stage_kind;
+  typed    boolean;  -- did the person set the date themselves in this save?
 begin
-  if tg_op = 'UPDATE' then
-    if new.stage_id is not distinct from old.stage_id then return new; end if;
+  if tg_op = 'INSERT' then
+    new.closed_at := case when new_kind = 'open' then null else coalesce(new.closed_at, now()) end;
+  else
     old_kind := (select s.kind from public.pipeline_stages s where s.id = old.stage_id);
+    typed := new.closed_at is not null and new.closed_at is distinct from old.closed_at;
+    if new_kind = 'open' then
+      new.closed_at := null;
+    elsif old_kind is distinct from new_kind then
+      new.closed_at := case when typed then new.closed_at else now() end;   -- just won (or lost): today, unless given
+    elsif new.closed_at is null then
+      new.closed_at := coalesce(old.closed_at, now());                       -- a closed deal always has a date
+    end if;
   end if;
-  if new_kind = 'open' then
-    new.closed_at := null;
-  elsif old_kind is distinct from new_kind then
-    new.closed_at := now();
+  if new.closed_at > now() + interval '1 day' then
+    raise exception 'The closed date can''t be in the future.' using errcode = '22007';
   end if;
   return new;
 end;
 $$;
-create trigger deals_closed_at before insert or update of stage_id on public.deals
+create trigger deals_closed_at before insert or update of stage_id, closed_at on public.deals
   for each row execute function public.set_deal_closed_at();
 
 -- Deals already won or lost before this existed: the best guess is their last change.

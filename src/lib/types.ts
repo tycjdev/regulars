@@ -108,11 +108,13 @@ export interface Deal {
   organization_id: string | null
   expected_close: string | null
   notes: string | null
+  /** When it was won or lost: set by the database, correctable by a person. Null while the deal is open. */
+  closed_at?: string | null
   created_at: string
   updated_at: string
 }
 
-export type DealInput = Pick<Deal, 'title' | 'value' | 'stage_id' | 'contact_id' | 'organization_id' | 'expected_close' | 'notes'>
+export type DealInput = Pick<Deal, 'title' | 'value' | 'stage_id' | 'contact_id' | 'organization_id' | 'expected_close' | 'notes' | 'closed_at'>
 
 export type ActivityKind = 'note' | 'call' | 'meeting' | 'email'
 export interface Activity {
