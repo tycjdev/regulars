@@ -12,6 +12,8 @@ export const routes: RouteObject[] = [
     children: [
       { path: '/login', lazy: page(() => import('./pages/auth/Login')) },
       { path: '/signup', lazy: page(() => import('./pages/auth/Signup')) },
+      { path: '/forgot', lazy: page(() => import('./pages/auth/ForgotPassword')) },
+      { path: '/reset', lazy: page(() => import('./pages/auth/ResetPassword')) },
       { path: '/invite/:token', lazy: page(() => import('./pages/AcceptInvite')) },
       {
         lazy: page(() => import('./pages/auth/RequireAuth')),

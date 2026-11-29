@@ -4,6 +4,7 @@ import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
 import { Alert, AuthShell, Button, TextField } from '../../components/ui'
 import { safeNext } from './next'
+import { authMessage } from './authErrors'
 import { Turnstile, type TurnstileHandle } from '../../components/Turnstile'
 
 const MIN_PASSWORD = 8
@@ -39,7 +40,7 @@ export default function Signup() {
     setBusy(false)
     bot.current?.reset() // each bot-check token works once
     if (error) {
-      setError(error.message)
+      setError(authMessage(error, 'Couldn’t create the account. Try again.'))
       return
     }
     if (data.session) navigate(next, { replace: true }) // email confirmation turned off
