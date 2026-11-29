@@ -27,12 +27,15 @@ export function Button({ variant = 'primary', size = 'md', className = '', ...pr
 /* ------------------------------------------------------------------ form fields */
 const FIELD = 'w-full rounded-xl border-2 border-line bg-white px-4 py-3 text-[15px] font-medium text-ink outline-none transition-colors placeholder:text-mute/70 hover:border-ink/20 focus:border-brand focus:ring-4 focus:ring-brand/15'
 
-export const TextField = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string }>(
-  function TextField({ label, hint, className = '', ...props }, ref) {
+export const TextField = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; aside?: ReactNode }>(
+  function TextField({ label, hint, aside, className = '', ...props }, ref) {
     const id = useId()
     return (
       <div className={className}>
-        <label htmlFor={id} className="mb-2 block text-sm font-semibold">{label}</label>
+        <div className="mb-2 flex items-baseline justify-between gap-3">
+          <label htmlFor={id} className="block text-sm font-semibold">{label}</label>
+          {aside}
+        </div>
         <input ref={ref} id={id} className={FIELD} aria-describedby={hint ? `${id}-hint` : undefined} {...props} />
         {hint && <p id={`${id}-hint`} className="mt-1.5 text-xs text-mute">{hint}</p>}
       </div>

@@ -67,7 +67,7 @@ export default function Signup() {
         <TextField label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         <TextField label="Password" type="password" autoComplete="new-password" required minLength={MIN_PASSWORD}
           hint={`At least ${MIN_PASSWORD} characters.`} value={password} onChange={(e) => setPassword(e.target.value)} />
-        <Turnstile ref={bot} onToken={setCaptcha} />
+        <div className="pt-1"><Turnstile ref={bot} onToken={setCaptcha} /></div>
         <Button type="submit" className="w-full" disabled={busy || !email || !password || !captcha}>{busy ? 'Creating account…' : 'Create account'}</Button>
       </form>
     </AuthShell>

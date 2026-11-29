@@ -44,9 +44,9 @@ export default function Login() {
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         {error && <Alert>{error}</Alert>}
         <TextField label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        <TextField label="Password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-        <p className="-mt-2 text-right text-sm"><Link to="/forgot" className="font-semibold text-brand hover:underline">Forgot password?</Link></p>
-        <Turnstile ref={bot} onToken={setCaptcha} />
+        <TextField label="Password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)}
+          aside={<Link to="/forgot" className="text-sm font-semibold text-brand hover:underline">Forgot password?</Link>} />
+        <div className="pt-1"><Turnstile ref={bot} onToken={setCaptcha} /></div>
         <Button type="submit" className="w-full" disabled={busy || !email || !password || !captcha}>{busy ? 'Logging in…' : 'Log in'}</Button>
       </form>
     </AuthShell>

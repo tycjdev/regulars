@@ -43,7 +43,7 @@ export default function ForgotPassword() {
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         {error && <Alert>{error}</Alert>}
         <TextField label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        <Turnstile ref={bot} onToken={setCaptcha} />
+        <div className="pt-1"><Turnstile ref={bot} onToken={setCaptcha} /></div>
         <Button type="submit" className="w-full" disabled={busy || !email.includes('@') || !captcha}>{busy ? 'Sending…' : 'Send reset link'}</Button>
       </form>
     </AuthShell>
