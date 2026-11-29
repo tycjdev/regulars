@@ -15,7 +15,7 @@ export const MILESTONES: Milestone[] = [
   { id: 'M3', title: 'Deals pipeline', summary: 'A drag-and-drop board that updates live for your whole team, in your own currency.', status: 'done' },
   { id: 'M4', title: 'Activity & tasks', summary: 'Notes, a timeline per customer, and follow-up reminders by email.', status: 'done' },
   { id: 'M5', title: 'Search, import, export', summary: 'Find anything, and bring your spreadsheet in or out.', status: 'now' },
-  { id: 'M6', title: 'Roles, audit { id: 'M6', title: 'Roles & audit', summary: 'Owner, admin, member, viewer, and a log of who changed what.' security', summary: 'A log of who changed what, plus a security pass: OWASP checks and rate limits.', status: 'next' },
+  { id: 'M6', title: 'Roles, audit & security', summary: 'A log of who changed what, plus a security pass: OWASP checks and rate limits.', status: 'next' },
   { id: 'M7', title: 'Billing', summary: 'Free and Pro plans.', status: 'next' },
   { id: 'M8', title: 'Reports & dashboard', summary: 'Pipeline value, win rate, and how the business is doing.', status: 'next' },
   { id: 'M9', title: 'AI helpers', summary: 'Summarize a customer, draft a follow-up, see who to call today.', status: 'next' },
