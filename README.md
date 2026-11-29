@@ -28,6 +28,26 @@ Every milestone is explained simply on the [TYCJ YouTube channel](https://www.yo
 
 Security: see [SECURITY.md](SECURITY.md) for the OWASP Top 10 review.
 
+## Architecture
+
+```mermaid
+flowchart LR
+  user([Browser]) -->|loads the app| pages[Cloudflare Pages<br/>React app]
+  user -->|bot check on sign-up and log in| ts[Cloudflare Turnstile]
+  pages -->|sign up, log in| auth[Supabase Auth]
+  auth -.->|is this pass real?| ts
+  pages -->|reads and writes| db[(Postgres<br/>row level security)]
+  db -->|live board updates| rt[Supabase Realtime] --> pages
+  db -->|8 am job: pg_cron + pg_net| resend[Resend email]
+  vault[Supabase Vault<br/>email API key] -.-> db
+  gh[GitHub] -->|every change| ci[CI: lint, types, tests]
+  gh -->|build runs the same checks| pages
+```
+
+- **The rules live in the database.** Row level security decides who can see and change each row, so a bug in the app can't leak another business's data.
+- **No server of our own.** Scheduled work (the 8 am reminder emails) runs inside Postgres with `pg_cron`; triggers write the audit log.
+- **Nothing ships untested.** Cloudflare runs the full check before publishing; a failing test keeps the last good version live.
+
 ## How it's built
 
 | Part | Choice |
