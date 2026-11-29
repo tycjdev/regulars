@@ -12,17 +12,19 @@ Every milestone is explained simply on the [TYCJ YouTube channel](https://www.yo
 
 | # | Milestone | Status |
 |---|---|---|
-| M0 | Foundations: project, tests, CI, deploys | ✅ Done |
+| M0 | Foundations: project, tests, CI, deploys gated on tests | ✅ Done |
 | M1 | Accounts & companies (each company's data kept separate) | ✅ Done |
-| M2 | Contacts & companies | Next |
-| M3 | Deals pipeline (live drag-and-drop board) | |
-| M4 | Activity & tasks, reminder emails | |
-| M5 | Search, import, export | |
-| M6 | Roles & audit log | |
+| M2 | Contacts & companies, tags, custom fields | ✅ Done |
+| M3 | Deals pipeline (live drag-and-drop board, your own currency) | ✅ Done |
+| M4 | Activity timeline, tasks, 8 am reminder emails | ✅ Done |
+| M5 | Search, import, export | ⏳ Next |
+| M6 | Roles, audit log & security pass (OWASP, rate limits) | |
 | M7 | Billing (Free and Pro) | |
 | M8 | Reports & dashboard | |
 | M9 | AI helpers | |
 | M10 | Polish & launch | |
+
+▶ Episode 1 (M0–M3): https://youtu.be/BDO4pfKwZxk
 
 ## How it's built
 
