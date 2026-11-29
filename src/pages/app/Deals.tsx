@@ -66,7 +66,7 @@ function Column({ stage, deals, currency, lookup, editable, total }:
   const { workspace } = useWorkspace()
   const { setNodeRef, isOver } = useDroppable({ id: `stage:${stage.id}` })
   return (
-    <section aria-label={stage.name} className={`flex w-[272px] shrink-0 flex-col rounded-[20px] border-2 p-2.5 transition-colors ${isOver ? 'border-brand/40 bg-brand-tint' : 'border-transparent bg-white/70'}`}>
+    <section aria-label={stage.name} className={`flex min-w-0 flex-col rounded-[20px] border-2 p-2.5 transition-colors ${isOver ? 'border-brand/40 bg-brand-tint' : 'border-transparent bg-white/70'}`}>
       <header className="flex items-center justify-between gap-2 px-1.5 pb-3 pt-1.5">
         <span className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider text-sub">
           <span className={`h-2.5 w-2.5 rounded-full ${dotFor(stage)}`} aria-hidden="true" />{stage.name}
@@ -172,7 +172,7 @@ export default function Deals() {
       {stages && (
         <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
           <div className="-mx-4 overflow-x-auto px-4 pb-4 sm:-mx-6 sm:px-6">
-            <div className="flex gap-4">
+            <div className="grid auto-cols-[minmax(208px,1fr)] grid-flow-col gap-3 lg:gap-4">
               {stages.map((s) => (
                 <Column key={s.id} stage={s} deals={inStage(deals, s.id)} currency={currency} lookup={lookup} editable={editable}
                   total={sums.byStage.get(s.id) ?? { count: 0, sum: 0 }} />
