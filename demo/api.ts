@@ -243,6 +243,7 @@ export async function listAudit(wsId: string) {
   const e = (id: number, who: string, action: string, entity: string, summary: string, changes: Record<string, unknown>, m: number) =>
     ({ id, workspace_id: wsId, actor_id: null, actor_email: who, action, entity, entity_id: null, summary, changes, at: ago(m) })
   return wait([
+    ...(demoPro() ? [e(7, 'Paddle', 'update', 'billing', 'Upgraded to Pro', { plan: { from: 'free', to: 'pro' } }, 1)] : []),
     e(6, 'ana@cornercafe.ph', 'update', 'deal', 'Daily lattes for Hive Coworking', { stage: { from: 'Proposal', to: 'Won' }, stage_id: { from: 's-2', to: 's-3' } }, 12),
     e(5, 'maya@cornercafe.ph', 'update', 'member', 'jo@cornercafe.ph', { role: { from: 'member', to: 'viewer' } }, 50),
     e(4, 'ana@cornercafe.ph', 'create', 'task', 'Call Ana to confirm the tasting', {}, 95),
@@ -255,8 +256,11 @@ export async function changeRole(wsId: string, userId: string, role: Role) {
   const db = load(); const m = db.members.find((x) => x.workspace_id === wsId && x.user_id === userId); if (m) m.role = role; save(db); await wait(null)
 }
 
-/* M7: billing. The demo café stays on Free; checkout isn't available in demo mode. */
-export const getBilling = async (): Promise<import('../src/lib/types').Billing> => wait({ plan: 'free', subscription: null })
+/* M7: billing. The demo café is on Free unless localStorage 'regulars-demo-plan' is 'pro' (for filming the upgrade). */
+const demoPro = () => { try { return localStorage.getItem('regulars-demo-plan') === 'pro' } catch { return false } }
+export const getBilling = async (): Promise<import('../src/lib/types').Billing> => wait(demoPro()
+  ? { plan: 'pro', subscription: { workspace_id: WS, status: 'active', seats: 3, current_period_end: '2026-12-29T22:25:56Z', scheduled_change: null, scheduled_change_at: null } }
+  : { plan: 'free', subscription: null })
 export const syncSeats = async () => wait(undefined)
 export async function openBillingPortal(): Promise<string> { throw new Error('Billing is not available in the demo.') }
 const DEMO_PLANS: import('../src/lib/types').Plan[] = [

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { ArrowRight, Contact, ListChecks, Search, SquareKanban, Users } from 'lucide-react'
+import { ArrowRight, ChartColumn, Contact, ListChecks, SquareKanban, Users } from 'lucide-react'
 import { useWorkspace } from './WorkspaceLayout'
 import { listTasks } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
@@ -9,7 +9,7 @@ import { groupTasks, todayIn } from '../../lib/tasks'
 import { Avatar, PageHeader } from '../../components/ui'
 
 const SOON = [
-  { icon: Search, title: 'Search, import, export', text: 'Find anything, and bring your spreadsheet in or out.', when: 'M5' },
+  { icon: ChartColumn, title: 'Reports and dashboard', text: 'Pipeline value, win rate, and how the business is doing, right here.', when: 'M8' },
 ]
 
 export default function WorkspaceHome() {
