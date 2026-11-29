@@ -73,7 +73,7 @@ export function ContactTimeline({ workspaceId, timezone, contactId, contactName,
   const open = tasks.filter((t) => !t.done_at)
 
   return (
-    <section aria-labelledby="tl-h" className="mt-12 space-y-6">
+    <section aria-labelledby="tl-h" className="mt-12 max-w-3xl space-y-6 2xl:mt-[7.5rem] 2xl:max-w-none">
       <div>
         <p className="eyebrow text-brand">// History</p>
         <h2 id="tl-h" className="mt-2 text-2xl font-extrabold tracking-tight">Timeline</h2>
@@ -81,7 +81,7 @@ export function ContactTimeline({ workspaceId, timezone, contactId, contactName,
       {error && <Alert>{error}</Alert>}
 
       {editor && (
-        <div className="grid gap-4 lg:grid-cols-[3fr_2fr]">
+        <div className="grid gap-4 lg:grid-cols-[3fr_2fr] 2xl:grid-cols-1 min-[1800px]:grid-cols-[3fr_2fr]">
           <form onSubmit={log} className="card p-5">
             <div className="mb-3 flex flex-wrap gap-1.5" role="group" aria-label="What happened">
               {KINDS.map((k) => (

@@ -78,7 +78,7 @@ export default function CompanyEdit() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="max-w-3xl">
       {back}
       <header className="mb-8 mt-4 flex flex-wrap items-end justify-between gap-4">
         <div>

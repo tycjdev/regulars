@@ -81,7 +81,7 @@ export default function Tasks() {
   if (!tasks && !error) return <Spinner label="Loading tasks" />
 
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="max-w-4xl">
       <PageHeader eyebrow="// Follow-ups" title="Tasks"
         subtitle={openCount === 0 ? 'Nothing to do. Nice.' : `${openCount} open ${openCount === 1 ? 'task' : 'tasks'}${groups.overdue.length ? `, ${groups.overdue.length} overdue` : ''}.`}
         actions={

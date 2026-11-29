@@ -53,7 +53,7 @@ export default function Settings() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="max-w-3xl">
       <PageHeader eyebrow="// Settings" title="Workspace settings" subtitle="The name your team sees, the currency deals are shown in, and when the morning reminders go out." />
       {error && <div className="mb-6"><Alert>{error}</Alert></div>}
 

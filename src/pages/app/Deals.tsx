@@ -172,7 +172,7 @@ export default function Deals() {
       {stages && (
         <DndContext sensors={sensors} collisionDetection={closestCorners} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragging(null)}>
           <div className="-mx-4 overflow-x-auto px-4 pb-4 sm:-mx-6 sm:px-6">
-            <div className="grid auto-cols-[minmax(208px,1fr)] grid-flow-col gap-3 lg:gap-4">
+            <div className="grid auto-cols-[minmax(176px,1fr)] grid-flow-col gap-3">
               {stages.map((s) => (
                 <Column key={s.id} stage={s} deals={inStage(deals, s.id)} currency={currency} lookup={lookup} editable={editable}
                   total={sums.byStage.get(s.id) ?? { count: 0, sum: 0 }} />

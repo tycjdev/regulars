@@ -53,7 +53,7 @@ export default function Fields() {
   if (!fields && !error) return <Spinner label="Loading fields" />
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="max-w-3xl">
       <Link to={`/app/w/${workspace.id}/contacts`} className="inline-flex items-center gap-1.5 text-sm font-semibold text-sub hover:text-brand"><ArrowLeft size={16} aria-hidden="true" />Contacts</Link>
       <div className="mt-4">
         <PageHeader eyebrow="// Settings" title="Custom fields"

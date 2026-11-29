@@ -91,7 +91,8 @@ export default function ContactEdit() {
   const valid = form.name.trim().length > 0 && (form.organization_id !== NEW_ORG || newOrg.trim().length > 0)
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="2xl:grid 2xl:grid-cols-[minmax(0,48rem)_minmax(0,1fr)] 2xl:items-start 2xl:gap-12">
+      <div className="max-w-3xl">
       {back}
       <header className="mb-8 mt-4 flex flex-wrap items-end justify-between gap-4">
         <div>
@@ -163,6 +164,7 @@ export default function ContactEdit() {
           </div>
         )}
       </form>
+      </div>
 
       {contact && user && (
         <ContactTimeline workspaceId={workspace.id} timezone={workspace.timezone} contactId={contact.id} contactName={contact.name}
