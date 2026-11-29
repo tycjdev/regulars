@@ -4,10 +4,11 @@
  * signature is the proof.
  *
  * Secrets (Supabase → Edge Functions → Secrets): PADDLE_WEBHOOK_SECRET.
- * SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase automatically.
+ * SUPABASE_URL and the project's secret key are provided by Supabase automatically.
  */
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { verifyPaddleSignature } from '../_shared/paddle.ts'
+import { secretKey } from '../_shared/keys.ts'
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 })
@@ -21,7 +22,7 @@ Deno.serve(async (req) => {
   } catch {
     return new Response('Bad JSON', { status: 400 })
   }
-  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } })
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, secretKey(), { auth: { persistSession: false } })
   const { data, error } = await db.rpc('billing_apply', { evt })
   if (error) {
     console.error('billing_apply failed', error.message)

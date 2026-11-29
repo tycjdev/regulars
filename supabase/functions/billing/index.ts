@@ -7,6 +7,7 @@
  */
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { paddleApiBase } from '../_shared/paddle.ts'
+import { publishableKey, secretKey } from '../_shared/keys.ts'
 
 const ORIGINS = ['https://crm.tycj.dev', 'http://localhost:5174']
 
@@ -31,7 +32,7 @@ Deno.serve(async (req) => {
 
   const url = Deno.env.get('SUPABASE_URL')!
   // The caller's own client: row level security decides what they may see, exactly as in the app.
-  const asUser = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, {
+  const asUser = createClient(url, publishableKey(), {
     global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
     auth: { persistSession: false },
   })
@@ -45,7 +46,7 @@ Deno.serve(async (req) => {
   const { data: me } = await asUser.from('members').select('role').eq('workspace_id', ws).eq('user_id', auth.user.id).maybeSingle()
   if (!me) return reply({ error: 'You are not in this workspace.' }, 403)
 
-  const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } })
+  const admin = createClient(url, secretKey(), { auth: { persistSession: false } })
   const { data: sub } = await admin.from('subscriptions').select('*').eq('workspace_id', ws).maybeSingle()
   const api = paddleApiBase(Deno.env.get('PADDLE_ENV'))
   const paddle = (path: string, method: string, payload: unknown) => fetch(`${api}${path}`, {
