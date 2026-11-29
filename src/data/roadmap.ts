@@ -16,8 +16,8 @@ export const MILESTONES: Milestone[] = [
   { id: 'M4', title: 'Activity & tasks', summary: 'Notes, a timeline per customer, and follow-up reminders by email.', status: 'done' },
   { id: 'M5', title: 'Search, import, export', summary: 'Find anything, and bring your spreadsheet in or out.', status: 'done' },
   { id: 'M6', title: 'Roles, audit & security', summary: 'A log of who changed what, plus a security pass: OWASP checks and rate limits.', status: 'done' },
-  { id: 'M7', title: 'Billing', summary: 'Free and Pro plans.', status: 'now' },
-  { id: 'M8', title: 'Reports & dashboard', summary: 'Pipeline value, win rate, and how the business is doing.', status: 'next' },
+  { id: 'M7', title: 'Billing', summary: 'Free and Pro plans, $9 per user, with Paddle checkout.', status: 'done' },
+  { id: 'M8', title: 'Reports & dashboard', summary: 'Pipeline value, win rate, and how the business is doing.', status: 'now' },
   { id: 'M9', title: 'AI helpers', summary: 'Summarize a customer, draft a follow-up, see who to call today.', status: 'next' },
   { id: 'M10', title: 'Polish & launch', summary: 'Mobile, onboarding, docs, and opening the doors.', status: 'next' },
 ]

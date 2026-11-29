@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import type { Billing as BillingInfo, Member, Workspace } from '../../lib/types'
@@ -70,5 +70,26 @@ describe('billing page', () => {
     renderAs('u-ben', FREE)
     await screen.findByRole('navigation', { name: 'Workspace' })
     expect(screen.queryByRole('link', { name: /billing/i })).not.toBeInTheDocument()
+  })
+
+  it('everyone in a Pro workspace sees the PRO badge next to its name, even members', async () => {
+    renderAs('u-ben', PRO)
+    const nav = await screen.findByRole('complementary')
+    expect(await within(nav).findByText('Pro')).toBeInTheDocument()
+  })
+
+  it('a Free workspace has no badge', async () => {
+    renderAs('u-ben', FREE)
+    const nav = await screen.findByRole('complementary')
+    await screen.findByRole('navigation', { name: 'Workspace' })
+    expect(within(nav).queryByText('Pro')).not.toBeInTheDocument()
+  })
+
+  it('after paying, thanks the owner once Paddle confirms', async () => {
+    renderAs('u-maya', FREE)
+    await userEvent.click(await screen.findByRole('button', { name: /upgrade to pro/i }))
+    api.getBilling.mockResolvedValue(PRO)
+    paddle.openCheckout.mock.calls[0][0].onComplete()
+    expect(await screen.findByText(/you’re on pro\. thank you for supporting regulars/i, {}, { timeout: 4000 })).toBeInTheDocument()
   })
 })

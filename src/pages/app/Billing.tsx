@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Check, CreditCard, ExternalLink, Sparkles } from 'lucide-react'
+import { Check, CreditCard, ExternalLink, PartyPopper, Sparkles } from 'lucide-react'
 import { getBilling, openBillingPortal } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { canManageTeam, type Billing as BillingInfo } from '../../lib/types'
@@ -13,12 +13,13 @@ const PRO = ['Everything in Free', 'Priority support from the builder', 'Early a
 const dateOf = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }) : '')
 
 export default function Billing() {
-  const { workspace, myRole, members } = useWorkspace()
+  const { workspace, myRole, members, reload } = useWorkspace()
   const { user } = useAuth()
   const [info, setInfo] = useState<BillingInfo | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [waiting, setWaiting] = useState(false)
+  const [thanks, setThanks] = useState(false)
   const timer = useRef<number | null>(null)
   const isOwner = myRole === 'owner'
   const canManage = canManageTeam(myRole)
@@ -45,6 +46,10 @@ export default function Billing() {
       if (b?.plan === 'pro' || tries >= 20) {
         if (timer.current) window.clearInterval(timer.current)
         setWaiting(false)
+        if (b?.plan === 'pro') {
+          setThanks(true)
+          void reload() // the PRO badge in the sidebar appears for everyone
+        }
       }
     }, 2000)
   }
@@ -83,6 +88,15 @@ export default function Billing() {
       <PageHeader eyebrow="// Billing" title="Plan and" highlight="billing"
         subtitle={<>Regulars is free to use. Pro is <strong>${PRO_PRICE_PER_USER} per user, per month</strong>, billed for {workspace.name} only.</>} />
       {error && <div className="mb-6"><Alert>{error}</Alert></div>}
+      {thanks && (
+        <section role="status" className="mb-8 flex items-start gap-4 rounded-2xl border-2 border-amber/50 bg-amber/10 p-6">
+          <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-amber text-ink"><PartyPopper size={24} aria-hidden="true" /></span>
+          <div>
+            <h2 className="text-lg font-extrabold">You’re on Pro. Thank you for supporting Regulars!</h2>
+            <p className="mt-1 text-sm leading-relaxed text-sub">Everyone in {workspace.name} now sees the Pro badge. Paddle has emailed your receipt, and you can change or cancel any time from “Manage billing”.</p>
+          </div>
+        </section>
+      )}
       {waiting && <div className="mb-6"><Alert tone="info">Payment received. Waiting for Paddle to confirm it… this takes a few seconds.</Alert></div>}
       {sub?.status === 'past_due' && <div className="mb-6"><Alert>The last payment didn’t go through. Paddle will try again; update the card in “Manage billing” to keep Pro.</Alert></div>}
       {sub?.scheduled_change === 'cancel' && pro && <div className="mb-6"><Alert tone="info">Pro is canceled and ends on {dateOf(sub.scheduled_change_at)}. Until then, nothing changes.</Alert></div>}

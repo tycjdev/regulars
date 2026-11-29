@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext, useParams } from 'react-router'
-import { Building2, Contact, CreditCard, History, Home, ListChecks, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, Settings, SquareKanban, Users, X, type LucideIcon } from 'lucide-react'
-import { listMembers, listWorkspaces } from '../../lib/api'
+import { Building2, Contact, CreditCard, Sparkles, History, Home, ListChecks, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, Settings, SquareKanban, Users, X, type LucideIcon } from 'lucide-react'
+import { getBilling, listMembers, listWorkspaces } from '../../lib/api'
 import { signOut, useAuth } from '../../lib/auth'
 import type { Member, Role, Workspace } from '../../lib/types'
-import { ROLE_LABEL, canManageTeam } from '../../lib/types'
+import { ROLE_LABEL, canManageTeam, type PlanId } from '../../lib/types'
 import { Logo } from '../../components/Logo'
 import { Alert, AuthShell, Avatar, Spinner, messageOf } from '../../components/ui'
 import { rememberWorkspace } from './lastWorkspace'
@@ -15,6 +15,8 @@ export interface WorkspaceContext {
   workspaces: Workspace[]
   myRole: Role
   members: Member[]
+  /** Free or Pro. Everyone in the workspace sees it (the badge in the sidebar). */
+  plan: PlanId
   reload: () => Promise<void>
 }
 
@@ -27,13 +29,17 @@ export default function WorkspaceLayout() {
   const navigate = useNavigate()
   const [workspaces, setWorkspaces] = useState<Workspace[] | null>(null)
   const [members, setMembers] = useState<Member[]>([])
+  const [plan, setPlan] = useState<PlanId>('free')
   const [error, setError] = useState<string | null>(null)
 
   const reload = useCallback(async () => {
     try {
-      const [ws, ms] = await Promise.all([listWorkspaces(), wsId ? listMembers(wsId) : Promise.resolve([])])
+      // The plan is a nice-to-know: if it can't be read, the workspace still opens (as Free).
+      const billing = wsId ? Promise.resolve().then(() => getBilling(wsId)).catch(() => null) : Promise.resolve(null)
+      const [ws, ms, b] = await Promise.all([listWorkspaces(), wsId ? listMembers(wsId) : Promise.resolve([]), billing])
       setWorkspaces(ws)
       setMembers(ms)
+      setPlan(b?.plan ?? 'free')
     } catch (e) {
       setError(messageOf(e))
     }
@@ -62,9 +68,9 @@ export default function WorkspaceLayout() {
     )
   }
 
-  const ctx = { workspace, workspaces, myRole, members, reload } satisfies WorkspaceContext
+  const ctx = { workspace, workspaces, myRole, members, plan, reload } satisfies WorkspaceContext
   return (
-    <Shell base={`/app/w/${workspace.id}`} workspace={workspace} workspaces={workspaces} myRole={myRole} email={user?.email ?? ''}
+    <Shell base={`/app/w/${workspace.id}`} pro={plan === 'pro'} workspace={workspace} workspaces={workspaces} myRole={myRole} email={user?.email ?? ''}
       onSwitch={(v) => (v === '__new' ? navigate('/app/new') : navigate(`/app/w/${v}`))}>
       <Outlet context={ctx} />
     </Shell>
@@ -85,14 +91,23 @@ const NAV2: NavItem[] = [
   { to: '/billing', label: 'Billing', icon: CreditCard },
   { to: '/settings', label: 'Settings', icon: Settings },
 ]
+/** Shown next to the workspace name on every page, so the whole team can see the workspace is on Pro. */
+function ProBadge() {
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[.12em] text-ink">
+      <Sparkles size={11} aria-hidden="true" />Pro
+    </span>
+  )
+}
+
 const KEY = 'regulars-sidebar-collapsed'
 const readCollapsed = () => { try { return localStorage.getItem(KEY) === '1' } catch { return false } }
 
 const SELECT_ARROW = "bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2210%22 height=%227%22><path d=%22M1 1l4 4 4-4%22 fill=%22none%22 stroke=%22%23ffffff99%22 stroke-width=%222%22/></svg>')] bg-[length:10px] bg-[right_12px_center] bg-no-repeat"
 
 /** The app frame: a dark sidebar (collapsible to icons on desktop, a slide-out menu on phones) next to the page. */
-function Shell({ base, workspace, workspaces, myRole, email, onSwitch, children }:
-  { base: string; workspace: Workspace; workspaces: Workspace[]; myRole: Role; email: string; onSwitch: (v: string) => void; children: ReactNode }) {
+function Shell({ base, pro, workspace, workspaces, myRole, email, onSwitch, children }:
+  { base: string; pro: boolean; workspace: Workspace; workspaces: Workspace[]; myRole: Role; email: string; onSwitch: (v: string) => void; children: ReactNode }) {
   const [mini, setMini] = useState(readCollapsed)
   const [open, setOpen] = useState(false)
   const [searching, setSearching] = useState(false)
@@ -132,6 +147,7 @@ function Shell({ base, workspace, workspaces, myRole, email, onSwitch, children 
           className="rounded-lg p-1.5 text-white/80 hover:bg-white/10 hover:text-white"><Menu size={22} aria-hidden="true" /></button>
         <Logo size={28} />
         <span className="truncate font-bold">{workspace.name}</span>
+        {pro && <ProBadge />}
       </div>
       {open && <div className="fixed inset-0 z-40 bg-ink/50 lg:hidden" onClick={() => setOpen(false)} aria-hidden="true" />}
 
@@ -145,7 +161,10 @@ function Shell({ base, workspace, workspaces, myRole, email, onSwitch, children 
         </div>
 
         <div className={`px-4 pb-4 ${mini ? 'lg:hidden' : ''}`}>
-          <label className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[.14em] text-white/40" htmlFor="ws-switch">Workspace</label>
+          <div className="mb-1.5 flex items-center justify-between">
+            <label className="block font-mono text-[10px] font-semibold uppercase tracking-[.14em] text-white/40" htmlFor="ws-switch">Workspace</label>
+            {pro && <ProBadge />}
+          </div>
           <select id="ws-switch" value={workspace.id} onChange={(e) => onSwitch(e.target.value)}
             className={`w-full cursor-pointer appearance-none truncate rounded-xl border-2 border-white/10 bg-ink-2 py-2 pl-3 pr-8 text-sm font-bold text-white outline-none hover:border-white/25 focus:border-brand ${SELECT_ARROW}`}>
             {workspaces.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
@@ -153,8 +172,11 @@ function Shell({ base, workspace, workspaces, myRole, email, onSwitch, children 
           </select>
         </div>
         {mini && (
-          <div className="hidden justify-center pb-4 lg:flex" title={workspace.name}>
-            <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-ink-2 font-bold text-amber ring-2 ring-white/10">{workspace.name.slice(0, 1).toUpperCase()}</span>
+          <div className="hidden justify-center pb-4 lg:flex" title={pro ? `${workspace.name} · Pro` : workspace.name}>
+            <span className={`relative inline-flex h-10 w-10 items-center justify-center rounded-xl bg-ink-2 font-bold text-amber ring-2 ${pro ? 'ring-amber/70' : 'ring-white/10'}`}>
+              {workspace.name.slice(0, 1).toUpperCase()}
+              {pro && <Sparkles size={14} aria-label="Pro" className="absolute -right-1.5 -top-1.5 rounded-full bg-ink p-0.5 text-amber" />}
+            </span>
           </div>
         )}
 
