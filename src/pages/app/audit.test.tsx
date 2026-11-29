@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
   createInvite: vi.fn(),
   cancelInvite: vi.fn(),
   removeMember: vi.fn(),
+  syncSeats: vi.fn(),
   inviteLink: (t: string) => t,
   searchWorkspace: vi.fn(),
 }))

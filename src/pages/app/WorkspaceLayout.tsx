@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext, useParams } from 'react-router'
-import { Building2, Contact, History, Home, ListChecks, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, Settings, SquareKanban, Users, X, type LucideIcon } from 'lucide-react'
+import { Building2, Contact, CreditCard, History, Home, ListChecks, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, Settings, SquareKanban, Users, X, type LucideIcon } from 'lucide-react'
 import { listMembers, listWorkspaces } from '../../lib/api'
 import { signOut, useAuth } from '../../lib/auth'
 import type { Member, Role, Workspace } from '../../lib/types'
@@ -82,6 +82,7 @@ const NAV: NavItem[] = [
 const NAV2: NavItem[] = [
   { to: '/team', label: 'Team', icon: Users },
   { to: '/activity', label: 'Activity', icon: History },
+  { to: '/billing', label: 'Billing', icon: CreditCard },
   { to: '/settings', label: 'Settings', icon: Settings },
 ]
 const KEY = 'regulars-sidebar-collapsed'
@@ -168,7 +169,7 @@ function Shell({ base, workspace, workspaces, myRole, email, onSwitch, children 
         <nav aria-label="Workspace" className="flex-1 space-y-1 overflow-y-auto px-3">
           {NAV.map(link)}
           <div className="mx-2 my-3 border-t border-white/10" />
-          {NAV2.filter((n) => n.to !== '/activity' || canManageTeam(myRole)).map(link)}
+          {NAV2.filter((n) => (n.to !== '/activity' && n.to !== '/billing') || canManageTeam(myRole)).map(link)}
         </nav>
 
         <div className="border-t border-white/10 p-3">

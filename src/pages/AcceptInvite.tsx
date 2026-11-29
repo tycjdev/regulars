@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { acceptInvite, getInvite } from '../lib/api'
+import { acceptInvite, getInvite, syncSeats } from '../lib/api'
 import { signOut, useAuth } from '../lib/auth'
 import { ROLE_LABEL, type InviteInfo } from '../lib/types'
 import { Alert, AuthShell, Button, Spinner, messageOf } from '../components/ui'
@@ -61,6 +61,7 @@ export default function AcceptInvite() {
           setError(null)
           try {
             const ws = await acceptInvite(token)
+            void syncSeats(ws)
             rememberWorkspace(ws)
             navigate(`/app/w/${ws}`, { replace: true })
           } catch (e) {

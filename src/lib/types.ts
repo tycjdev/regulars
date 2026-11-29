@@ -153,3 +153,15 @@ export interface AuditEntry {
   changes: Record<string, unknown>
   at: string
 }
+
+/* M7: billing */
+export type PlanId = 'free' | 'pro'
+export interface Subscription {
+  workspace_id: string
+  status: 'active' | 'trialing' | 'past_due' | 'paused' | 'canceled'
+  seats: number
+  current_period_end: string | null
+  scheduled_change: string | null
+  scheduled_change_at: string | null
+}
+export interface Billing { plan: PlanId; subscription: Subscription | null }

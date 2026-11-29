@@ -4,7 +4,7 @@
  */
 import { supabase } from './supabase'
 import { browserTimezone } from './format'
-import type { Activity, ActivityKind, AuditEntry, Contact, ContactInput, Task, TaskInput, CustomField, Deal, DealInput, FieldKind, Stage, Invite, InviteInfo, Member, Organization, OrganizationInput, Role, Workspace } from './types'
+import type { Billing, PlanId, Subscription, Activity, ActivityKind, AuditEntry, Contact, ContactInput, Task, TaskInput, CustomField, Deal, DealInput, FieldKind, Stage, Invite, InviteInfo, Member, Organization, OrganizationInput, Role, Workspace } from './types'
 
 /** Turn Supabase errors into plain messages people can act on. */
 function fail(error: { message: string } | null): never {
@@ -310,4 +310,36 @@ export async function listAudit(workspaceId: string, limit = 200): Promise<Audit
 export async function changeRole(workspaceId: string, userId: string, role: Role): Promise<void> {
   const { error } = await supabase.rpc('change_role', { ws: workspaceId, member_id: userId, new_role: role })
   if (error) fail(error)
+}
+
+/* ------------------------------------------------------------------ M7: billing */
+
+export async function getBilling(workspaceId: string): Promise<Billing> {
+  const [plan, sub] = await Promise.all([
+    supabase.rpc('workspace_plan', { ws: workspaceId }),
+    supabase.from('subscriptions').select('workspace_id, status, seats, current_period_end, scheduled_change, scheduled_change_at').eq('workspace_id', workspaceId).maybeSingle(),
+  ])
+  if (plan.error) fail(plan.error)
+  if (sub.error) fail(sub.error)
+  return { plan: plan.data as PlanId, subscription: sub.data as Subscription | null }
+}
+
+async function billingAction<T>(action: string, workspaceId: string): Promise<T> {
+  const { data, error } = await supabase.functions.invoke('billing', { body: { action, workspace_id: workspaceId } })
+  if (error) {
+    const body = await (error as { context?: Response }).context?.json?.().catch(() => null)
+    throw new Error(body?.error ?? 'Billing is not reachable right now. Please try again.')
+  }
+  return data as T
+}
+
+/** Pro is priced per user: after someone joins or leaves, tell Paddle. Never blocks the page if it fails. */
+export async function syncSeats(workspaceId: string): Promise<void> {
+  try { await billingAction('sync-seats', workspaceId) } catch { /* the next change, or the billing page, retries */ }
+}
+
+export async function openBillingPortal(workspaceId: string): Promise<string> {
+  const { url } = await billingAction<{ url?: string }>('portal', workspaceId)
+  if (!url) throw new Error('Could not open the billing portal. Please try again.')
+  return url
 }

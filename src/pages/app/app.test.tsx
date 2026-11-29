@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
   createInvite: vi.fn(),
   cancelInvite: vi.fn(),
   removeMember: vi.fn(),
+  syncSeats: vi.fn(),
   getInvite: vi.fn(),
   acceptInvite: vi.fn(),
   inviteLink: (t: string) => `https://crm.tycj.dev/invite/${t}`,

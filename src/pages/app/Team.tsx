@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { Check, Copy, Mail, UserMinus, UserPlus } from 'lucide-react'
-import { cancelInvite, changeRole, createInvite, inviteLink, listInvites, removeMember } from '../../lib/api'
+import { cancelInvite, changeRole, createInvite, inviteLink, listInvites, removeMember, syncSeats } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { ROLE_LABEL, canManageTeam, type Invite, type Role } from '../../lib/types'
 import { Alert, Avatar, Button, Chip, PageHeader, SelectField, TextField, messageOf } from '../../components/ui'
@@ -147,6 +147,7 @@ export default function Team() {
                     const question = isMe ? `Leave ${workspace.name}? You’ll lose access until someone invites you again.` : `Remove ${m.email} from ${workspace.name}?`
                     if (!window.confirm(question)) return
                     await removeMember(workspace.id, m.user_id)
+                    void syncSeats(workspace.id)
                     if (isMe) navigate('/app', { replace: true })
                     else await reload()
                   })}>

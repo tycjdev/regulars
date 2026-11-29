@@ -254,3 +254,8 @@ export async function listAudit(wsId: string) {
 export async function changeRole(wsId: string, userId: string, role: Role) {
   const db = load(); const m = db.members.find((x) => x.workspace_id === wsId && x.user_id === userId); if (m) m.role = role; save(db); await wait(null)
 }
+
+/* M7: billing. The demo café stays on Free; checkout isn't available in demo mode. */
+export const getBilling = async (): Promise<import('../src/lib/types').Billing> => wait({ plan: 'free', subscription: null })
+export const syncSeats = async () => wait(undefined)
+export async function openBillingPortal(): Promise<string> { throw new Error('Billing is not available in the demo.') }

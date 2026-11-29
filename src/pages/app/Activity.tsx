@@ -5,7 +5,7 @@ import { canManageTeam, type AuditEntry } from '../../lib/types'
 import { Alert, Avatar, EmptyState, PageHeader, Spinner, messageOf } from '../../components/ui'
 import { useWorkspace } from './WorkspaceLayout'
 
-const ENTITY: Record<string, string> = { contact: 'contact', company: 'company', deal: 'deal', task: 'task', field: 'custom field', member: 'teammate', workspace: 'workspace settings' }
+const ENTITY: Record<string, string> = { contact: 'contact', company: 'company', deal: 'deal', task: 'task', field: 'custom field', member: 'teammate', workspace: 'workspace settings', billing: 'plan' }
 const VERB: Record<AuditEntry['action'], string> = { create: 'added', update: 'changed', delete: 'deleted', import: 'imported' }
 const FILTERS = [['all', 'Everything'], ['contact', 'Contacts'], ['company', 'Companies'], ['deal', 'Deals'], ['task', 'Tasks'], ['member', 'Team']] as const
 const FIELD_LABEL: Record<string, string> = { organization_id: 'company', contact_id: 'contact', due_on: 'due date', done_at: 'finished', expected_close: 'expected close', daily_digest: 'morning email', assignee_id: 'assigned to' }

@@ -1,0 +1,74 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import type { Billing as BillingInfo, Member, Workspace } from '../../lib/types'
+
+const api = vi.hoisted(() => ({
+  listWorkspaces: vi.fn(),
+  listMembers: vi.fn(),
+  getBilling: vi.fn(),
+  openBillingPortal: vi.fn(),
+  searchWorkspace: vi.fn(),
+}))
+const paddle = vi.hoisted(() => ({ billingReady: true, PRO_PRICE_PER_USER: 9, openCheckout: vi.fn() }))
+const auth = vi.hoisted(() => ({ state: { user: null as null | { id: string; email: string }, loading: false, session: null } }))
+vi.mock('../../lib/api', () => api)
+vi.mock('../../lib/paddle', () => paddle)
+vi.mock('../../lib/auth', () => ({ useAuth: () => auth.state, signOut: vi.fn() }))
+
+import WorkspaceLayout from './WorkspaceLayout'
+import Billing from './Billing'
+
+const CAFE: Workspace = { id: 'ws-cafe', name: 'The Corner Café', created_by: 'u-maya', created_at: '', currency: 'USD', timezone: 'UTC' }
+const m = (id: string, role: Member['role']): Member => ({ workspace_id: CAFE.id, user_id: id, email: `${id.slice(2)}@cafe.test`, role, created_at: '', daily_digest: true })
+const TEAM = [m('u-maya', 'owner'), m('u-ana', 'admin'), m('u-ben', 'member')]
+const FREE: BillingInfo = { plan: 'free', subscription: null }
+const PRO: BillingInfo = { plan: 'pro', subscription: { workspace_id: CAFE.id, status: 'active', seats: 3, current_period_end: '2027-01-01T00:00:00Z', scheduled_change: null, scheduled_change_at: null } }
+
+function renderAs(userId: string, billing: BillingInfo) {
+  auth.state.user = { id: userId, email: `${userId.slice(2)}@cafe.test` }
+  api.listWorkspaces.mockResolvedValue([CAFE])
+  api.listMembers.mockResolvedValue(TEAM)
+  api.getBilling.mockResolvedValue(billing)
+  render(
+    <MemoryRouter initialEntries={[`/app/w/${CAFE.id}/billing`]}>
+      <Routes>
+        <Route path="/app/w/:wsId" element={<WorkspaceLayout />}>
+          <Route path="billing" element={<Billing />} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+beforeEach(() => vi.clearAllMocks())
+
+describe('billing page', () => {
+  it('shows the per-user price for this team and lets the owner upgrade, one seat per person', async () => {
+    renderAs('u-maya', FREE)
+    expect(await screen.findByText(/3 people in this workspace = \$27 \/ month/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /upgrade to pro/i }))
+    expect(paddle.openCheckout).toHaveBeenCalledWith(expect.objectContaining({ workspaceId: CAFE.id, email: 'maya@cafe.test', seats: 3 }))
+  })
+
+  it('only the owner can upgrade', async () => {
+    renderAs('u-ana', FREE)
+    expect(await screen.findByText(/only the workspace owner can upgrade/i)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /upgrade to pro/i })).not.toBeInTheDocument()
+  })
+
+  it('on Pro, shows the seats and renewal, and opens Paddle\'s portal to manage it', async () => {
+    api.openBillingPortal.mockResolvedValue('https://sandbox-customer-portal.paddle.com/x')
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    renderAs('u-maya', PRO)
+    expect(await screen.findByText(/3 seats, renews January 1, 2027/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /manage billing/i }))
+    expect(open).toHaveBeenCalledWith('https://sandbox-customer-portal.paddle.com/x', '_blank', 'noopener')
+  })
+
+  it('members don\'t see Billing in the menu', async () => {
+    renderAs('u-ben', FREE)
+    await screen.findByRole('navigation', { name: 'Workspace' })
+    expect(screen.queryByRole('link', { name: /billing/i })).not.toBeInTheDocument()
+  })
+})
