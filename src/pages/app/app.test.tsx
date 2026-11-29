@@ -83,8 +83,26 @@ describe('signed-out visitors', () => {
 })
 
 describe('creating a workspace', () => {
+  it('first-timers get real ways out, not a Cancel that bounces back to this page', async () => {
+    auth.state.user = MAYA
+    api.listWorkspaces.mockResolvedValue([])
+    render(<MemoryRouter initialEntries={['/app/new']}><Routes><Route path="/app/new" element={<NewWorkspace />} /></Routes></MemoryRouter>)
+    expect(await screen.findByRole('link', { name: 'Back to homepage' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Cancel' })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Create your first workspace' })).toBeInTheDocument()
+  })
+
+  it('people who already have a workspace can cancel back to it', async () => {
+    auth.state.user = MAYA
+    api.listWorkspaces.mockResolvedValue([CAFE])
+    render(<MemoryRouter initialEntries={['/app/new']}><Routes><Route path="/app/new" element={<NewWorkspace />} /></Routes></MemoryRouter>)
+    expect(await screen.findByRole('link', { name: 'Cancel' })).toHaveAttribute('href', '/app')
+  })
+
   it('trims the name and opens the new workspace', async () => {
     auth.state.user = MAYA
+    api.listWorkspaces.mockResolvedValue([])
     api.createWorkspace.mockResolvedValue(CAFE)
     render(
       <MemoryRouter initialEntries={['/app/new']}>
