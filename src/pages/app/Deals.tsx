@@ -4,11 +4,12 @@ import {
   DndContext, DragOverlay, KeyboardSensor, PointerSensor, closestCorners, useDraggable, useDroppable, useSensor, useSensors,
   type DragEndEvent, type DragStartEvent,
 } from '@dnd-kit/core'
-import { CalendarDays, Plus, SquareKanban } from 'lucide-react'
+import { CalendarDays, Download, Plus, SquareKanban } from 'lucide-react'
 import { listContacts, listDeals, listOrganizations, listStages, moveDeal, subscribeDeals } from '../../lib/api'
 import { canEdit, type Contact, type Deal, type Organization, type Stage } from '../../lib/types'
 import { applyChange, inStage, placeDeal, totals } from '../../lib/pipeline'
 import { money, moneyShort, shortDate } from '../../lib/format'
+import { downloadCsv } from '../../lib/csv'
 import { Alert, EmptyState, PageHeader, Spinner, buttonClass, messageOf } from '../../components/ui'
 import { useWorkspace } from './WorkspaceLayout'
 
@@ -144,13 +145,20 @@ export default function Deals() {
 
   if (!stages && !error) return <Spinner label="Loading your pipeline" />
 
+  const stageName = new Map((stages ?? []).map((s) => [s.id, s.name]))
+  const exportCsv = () => downloadCsv(`${workspace.name} deals.csv`, [
+    ['Deal', 'Value', 'Currency', 'Stage', 'Contact', 'Company', 'Expected close', 'Notes', 'Added'],
+    ...deals.map((d) => [d.title, d.value, currency, stageName.get(d.stage_id), d.contact_id ? lookup.contact.get(d.contact_id)?.name : '',
+      d.organization_id ? lookup.org.get(d.organization_id)?.name : '', d.expected_close, d.notes, d.created_at.slice(0, 10)]),
+  ])
   const addButton = editable && (
     <Link to={`/app/w/${workspace.id}/deals/new`} className={buttonClass()}><Plus size={18} strokeWidth={2.5} aria-hidden="true" />Add deal</Link>
   )
 
   return (
     <div>
-      <PageHeader eyebrow="// Pipeline" title="Deals" actions={addButton}
+      <PageHeader eyebrow="// Pipeline" title="Deals"
+        actions={<div className="flex flex-wrap gap-2">{deals.length > 0 && <button type="button" onClick={exportCsv} className={buttonClass('secondary')}><Download size={18} aria-hidden="true" />Export</button>}{addButton}</div>}
         subtitle={
           <span className="flex flex-wrap gap-x-6 gap-y-1 font-mono text-sm font-semibold">
             <span>OPEN <span className="text-ink">{money(sums.open, currency)}</span></span>

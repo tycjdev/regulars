@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext, useParams } from 'react-router'
-import { Building2, Contact, Home, ListChecks, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Settings, SquareKanban, Users, X, type LucideIcon } from 'lucide-react'
+import { Building2, Contact, Home, ListChecks, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, Settings, SquareKanban, Users, X, type LucideIcon } from 'lucide-react'
 import { listMembers, listWorkspaces } from '../../lib/api'
 import { signOut, useAuth } from '../../lib/auth'
 import type { Member, Role, Workspace } from '../../lib/types'
@@ -8,6 +8,7 @@ import { ROLE_LABEL } from '../../lib/types'
 import { Logo } from '../../components/Logo'
 import { Alert, AuthShell, Avatar, Spinner, messageOf } from '../../components/ui'
 import { rememberWorkspace } from './lastWorkspace'
+import { SearchPalette } from '../../components/SearchPalette'
 
 export interface WorkspaceContext {
   workspace: Workspace
@@ -92,7 +93,15 @@ function Shell({ base, workspace, workspaces, myRole, email, onSwitch, children 
   { base: string; workspace: Workspace; workspaces: Workspace[]; myRole: Role; email: string; onSwitch: (v: string) => void; children: ReactNode }) {
   const [mini, setMini] = useState(readCollapsed)
   const [open, setOpen] = useState(false)
+  const [searching, setSearching] = useState(false)
   const { pathname } = useLocation()
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setSearching(true) }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
   const [lastPath, setLastPath] = useState(pathname)
   if (pathname !== lastPath) { setLastPath(pathname); setOpen(false) } // close the phone menu after navigating
 
@@ -147,6 +156,14 @@ function Shell({ base, workspace, workspaces, myRole, email, onSwitch, children 
           </div>
         )}
 
+        <div className="px-3 pb-3">
+          <button type="button" onClick={() => { setOpen(false); setSearching(true) }} title={mini ? 'Search (Ctrl+K)' : undefined}
+            className={`flex w-full items-center gap-3 rounded-xl border-2 border-white/10 bg-ink-2 px-3 py-2 text-sm font-semibold text-white/60 hover:border-white/25 hover:text-white ${center}`}>
+            <Search size={18} aria-hidden="true" className="shrink-0" />
+            <span className={mini ? 'lg:sr-only' : ''}>Search</span>
+            <kbd className={`ml-auto rounded-md bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-white/50 ${mini ? 'lg:hidden' : ''}`}>Ctrl K</kbd>
+          </button>
+        </div>
         <nav aria-label="Workspace" className="flex-1 space-y-1 overflow-y-auto px-3">
           {NAV.map(link)}
           <div className="mx-2 my-3 border-t border-white/10" />
@@ -172,6 +189,7 @@ function Shell({ base, workspace, workspaces, myRole, email, onSwitch, children 
         </div>
       </aside>
 
+      <SearchPalette base={base} workspaceId={workspace.id} open={searching} onClose={() => setSearching(false)} />
       <main className="min-w-0 flex-1">
         <div className="max-w-[1680px] px-4 py-10 sm:px-6 md:py-14 lg:px-10 xl:px-12">{children}</div>
       </main>

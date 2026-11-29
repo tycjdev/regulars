@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import { Building2, Globe, Plus, Search, Users } from 'lucide-react'
+import { Building2, Download, Globe, Plus, Search, Users } from 'lucide-react'
 import { listContacts, listOrganizations } from '../../lib/api'
 import { canEdit, type Contact, type Organization } from '../../lib/types'
 import { siteLabel } from '../../lib/format'
+import { downloadCsv } from '../../lib/csv'
 import { Alert, EmptyState, PageHeader, Spinner, buttonClass, messageOf } from '../../components/ui'
 import { useWorkspace } from './WorkspaceLayout'
 
@@ -34,11 +35,21 @@ export default function Companies() {
   if (error) return <Alert>{error}</Alert>
   if (!orgs) return <Spinner label="Loading companies" />
 
+  const exportCsv = () => downloadCsv(`${workspace.name} companies.csv`, [
+    ['Company', 'Website', 'Phone', 'Tags', 'Notes', 'People', 'Added'],
+    ...orgs.map((o) => [o.name, o.website, o.phone, o.tags.join(', '), o.notes, people.get(o.id) ?? 0, o.created_at.slice(0, 10)]),
+  ])
   const addButton = editor && <Link to={`${base}/companies/new`} className={buttonClass()}><Plus size={18} strokeWidth={2.5} aria-hidden="true" />Add company</Link>
+  const actions = (
+    <div className="flex flex-wrap gap-2">
+      {orgs.length > 0 && <button type="button" onClick={exportCsv} className={buttonClass('secondary')}><Download size={18} aria-hidden="true" />Export</button>}
+      {addButton}
+    </div>
+  )
 
   return (
     <div>
-      <PageHeader eyebrow="// Customers" title="Companies" actions={addButton}
+      <PageHeader eyebrow="// Customers" title="Companies" actions={actions}
         subtitle="The businesses your contacts work for: offices, hotels, schools, other shops." />
 
       {orgs.length === 0 ? (

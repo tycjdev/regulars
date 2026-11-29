@@ -278,3 +278,23 @@ export async function setDailyDigest(workspaceId: string, userId: string, on: bo
   const { error } = await supabase.from('members').update({ daily_digest: on }).eq('workspace_id', workspaceId).eq('user_id', userId)
   if (error) fail(error)
 }
+
+/* ------------------------------------------------------------------ M5: search and import */
+
+export type SearchHit = { kind: 'contact' | 'company' | 'deal' | 'task'; id: string; title: string; subtitle: string }
+
+export async function searchWorkspace(workspaceId: string, q: string): Promise<SearchHit[]> {
+  if (!q.trim()) return []
+  const { data, error } = await supabase.rpc('search_workspace', { ws: workspaceId, q: q.trim().slice(0, 100) })
+  if (error) fail(error)
+  return data as SearchHit[]
+}
+
+export type ImportRow = { name: string; email?: string; phone?: string; title?: string; company?: string; tags?: string[]; notes?: string; custom?: Record<string, string> }
+export type ImportResult = { created: number; skipped: number; companies_created: number }
+
+export async function importContacts(workspaceId: string, rows: ImportRow[]): Promise<ImportResult> {
+  const { data, error } = await supabase.rpc('import_contacts', { ws: workspaceId, rows })
+  if (error) fail(error)
+  return data as ImportResult
+}

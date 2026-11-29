@@ -206,3 +206,34 @@ export async function deleteTask(tid: string) { const db = load(); db.tasks = db
 export async function setDailyDigest(wsId: string, userId: string, on: boolean) {
   const db = load(); const m = db.members.find((x) => x.workspace_id === wsId && x.user_id === userId); if (m) m.daily_digest = on; save(db); await wait(null)
 }
+
+export type SearchHit = { kind: 'contact' | 'company' | 'deal' | 'task'; id: string; title: string; subtitle: string }
+export async function searchWorkspace(wsId: string, q: string): Promise<SearchHit[]> {
+  const s = q.trim().toLowerCase(); if (!s) return []
+  const db = load(); const has = (v?: string | null) => !!v && v.toLowerCase().includes(s)
+  return wait([
+    ...db.contacts.filter((c) => c.workspace_id === wsId && (has(c.name) || has(c.email) || has(c.title) || c.tags.some(has))).slice(0, 8)
+      .map((c) => ({ kind: 'contact' as const, id: c.id, title: c.name, subtitle: c.email ?? c.title ?? '' })),
+    ...db.orgs.filter((o) => o.workspace_id === wsId && (has(o.name) || has(o.website))).slice(0, 5).map((o) => ({ kind: 'company' as const, id: o.id, title: o.name, subtitle: o.website ?? '' })),
+    ...db.deals.filter((d) => d.workspace_id === wsId && has(d.title)).slice(0, 5).map((d) => ({ kind: 'deal' as const, id: d.id, title: d.title, subtitle: String(d.value ?? '') })),
+    ...db.tasks.filter((t) => t.workspace_id === wsId && !t.done_at && has(t.title)).slice(0, 5).map((t) => ({ kind: 'task' as const, id: t.id, title: t.title, subtitle: t.due_on ?? '' })),
+  ])
+}
+export type ImportRow = { name: string; email?: string; phone?: string; title?: string; company?: string; tags?: string[]; notes?: string; custom?: Record<string, string> }
+export async function importContacts(wsId: string, rows: ImportRow[]) {
+  const db = load(); let created = 0, skipped = 0, companies_created = 0; const seen = new Set<string>()
+  for (const r of rows) {
+    const em = r.email?.trim().toLowerCase() || null
+    if (em && (seen.has(em) || db.contacts.some((c) => c.workspace_id === wsId && c.email?.toLowerCase() === em))) { skipped++; continue }
+    if (em) seen.add(em)
+    let org: Organization | undefined
+    if (r.company?.trim()) {
+      org = db.orgs.find((o) => o.workspace_id === wsId && o.name.toLowerCase() === r.company!.trim().toLowerCase())
+      if (!org) { org = { id: id('o'), workspace_id: wsId, name: r.company.trim(), website: null, phone: null, notes: null, tags: [], created_at: stamp(), updated_at: stamp() }; db.orgs.push(org); companies_created++ }
+    }
+    db.contacts.push({ id: id('c'), workspace_id: wsId, name: r.name.trim(), email: em, phone: r.phone || null, title: r.title || null, organization_id: org?.id ?? null,
+      notes: r.notes || null, tags: r.tags ?? [], custom: r.custom ?? {}, created_at: stamp(), updated_at: stamp() })
+    created++
+  }
+  save(db); return wait({ created, skipped, companies_created })
+}

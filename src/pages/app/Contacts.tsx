@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { Contact as ContactIcon, Plus, Search, SlidersHorizontal, X } from 'lucide-react'
-import { listContacts, listOrganizations } from '../../lib/api'
-import { canEdit, canManageTeam, type Contact, type Organization } from '../../lib/types'
+import { Contact as ContactIcon, Download, Plus, Search, SlidersHorizontal, Upload, X } from 'lucide-react'
+import { listContacts, listFields, listOrganizations } from '../../lib/api'
+import { downloadCsv } from '../../lib/csv'
+import { canEdit, canManageTeam, type Contact, type CustomField, type Organization } from '../../lib/types'
 import { Alert, Avatar, EmptyState, PageHeader, Spinner, buttonClass, messageOf } from '../../components/ui'
 import { useWorkspace } from './WorkspaceLayout'
 
@@ -35,6 +36,16 @@ export default function Contacts() {
   const base = `/app/w/${workspace.id}`
   const editor = canEdit(myRole)
 
+  async function exportCsv() {
+    let fields: CustomField[] = []
+    try { fields = await listFields(workspace.id) } catch { fields = [] }
+    downloadCsv(`${workspace.name} contacts.csv`, [
+      ['Name', 'Email', 'Phone', 'Job title', 'Company', 'Tags', 'Notes', ...fields.map((f) => f.label), 'Added'],
+      ...(contacts ?? []).map((c) => [c.name, c.email, c.phone, c.title, c.organization_id ? orgName.get(c.organization_id) : '', c.tags.join(', '), c.notes,
+        ...fields.map((f) => c.custom[f.id] ?? ''), c.created_at.slice(0, 10)]),
+    ])
+  }
+
   if (error) return <Alert>{error}</Alert>
   if (!contacts) return <Spinner label="Loading contacts" />
 
@@ -44,6 +55,10 @@ export default function Contacts() {
         subtitle={contacts.length === 1 ? '1 person in your customer list.' : `${contacts.length} people in your customer list.`}
         actions={
           <div className="flex flex-wrap gap-2">
+            {contacts.length > 0 && (
+              <button type="button" onClick={exportCsv} className={buttonClass('secondary')}><Download size={18} aria-hidden="true" />Export</button>
+            )}
+            {editor && <Link to={`${base}/contacts/import`} className={buttonClass('secondary')}><Upload size={18} aria-hidden="true" />Import</Link>}
             {canManageTeam(myRole) && (
               <Link to={`${base}/fields`} className={buttonClass('secondary')}><SlidersHorizontal size={18} aria-hidden="true" />Custom fields</Link>
             )}
@@ -53,7 +68,8 @@ export default function Contacts() {
 
       {contacts.length === 0 ? (
         <EmptyState icon={<ContactIcon size={26} aria-hidden="true" />} title="No contacts yet"
-          action={editor && <Link to={`${base}/contacts/new`} className={buttonClass()}><Plus size={18} aria-hidden="true" />Add your first contact</Link>}>
+          action={editor && <div className="flex flex-wrap justify-center gap-3"><Link to={`${base}/contacts/new`} className={buttonClass()}><Plus size={18} aria-hidden="true" />Add your first contact</Link>
+            <Link to={`${base}/contacts/import`} className={buttonClass('secondary')}><Upload size={18} aria-hidden="true" />Import a spreadsheet</Link></div>}>
           Add the people you sell to: regulars, offices you deliver to, anyone you want to remember.
         </EmptyState>
       ) : (
