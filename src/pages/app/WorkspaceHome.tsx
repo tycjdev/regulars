@@ -1,11 +1,11 @@
 import { Link } from 'react-router'
-import { ArrowRight, Contact, SquareKanban, Users } from 'lucide-react'
+import { ArrowRight, BellRing, Contact, SquareKanban, Users } from 'lucide-react'
 import { useWorkspace } from './WorkspaceLayout'
 import { canManageTeam } from '../../lib/types'
 import { Avatar, PageHeader } from '../../components/ui'
 
 const SOON = [
-  { icon: SquareKanban, title: 'Deals', text: 'The drag-and-drop pipeline, in your own currency.', when: 'M3' },
+  { icon: BellRing, title: 'Tasks & reminders', text: 'Follow-ups with due dates, and an email when one is due.', when: 'M4' },
 ]
 
 export default function WorkspaceHome() {
@@ -18,7 +18,18 @@ export default function WorkspaceHome() {
         subtitle={members.length === 1 ? 'Just you so far.' : `${members.length} people on this team.`}
       />
 
-      <div className="grid gap-5 md:grid-cols-3">
+      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
+        <Link to={`/app/w/${workspace.id}/deals`}
+          className="card group flex flex-col p-7 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-[3px] hover:border-brand/40 hover:shadow-card-hover motion-reduce:hover:translate-y-0">
+          <span className="inline-flex h-12 w-12 items-center justify-center rounded-[14px] bg-ink text-amber"><SquareKanban size={24} aria-hidden="true" /></span>
+          <h2 className="mt-5 text-lg font-bold">Deals pipeline</h2>
+          <p className="mt-2 flex-1 text-[15px] leading-relaxed text-sub">Drag deals from lead to won. Everyone on the team sees moves as they happen.</p>
+          <span className="mt-6 inline-flex items-center justify-between gap-1 text-sm font-bold text-brand">
+            <span className="font-mono text-xs text-mute">{workspace.currency}</span>
+            <span className="inline-flex items-center gap-1">Open <ArrowRight size={16} className="transition-transform group-hover:translate-x-0.5" aria-hidden="true" /></span>
+          </span>
+        </Link>
+
         <Link to={`/app/w/${workspace.id}/contacts`}
           className="card group flex flex-col p-7 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-[3px] hover:border-brand/40 hover:shadow-card-hover motion-reduce:hover:translate-y-0">
           <span className="inline-flex h-12 w-12 items-center justify-center rounded-[14px] bg-amber text-ink"><Contact size={24} aria-hidden="true" /></span>

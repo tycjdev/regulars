@@ -5,6 +5,7 @@ export interface Workspace {
   name: string
   created_by: string | null
   created_at: string
+  currency: string
 }
 
 export interface Member {
@@ -84,3 +85,29 @@ export interface CustomField {
 
 export type ContactInput = Pick<Contact, 'name' | 'email' | 'phone' | 'title' | 'organization_id' | 'notes' | 'tags' | 'custom'>
 export type OrganizationInput = Pick<Organization, 'name' | 'website' | 'phone' | 'notes' | 'tags'>
+
+export type StageKind = 'open' | 'won' | 'lost'
+export interface Stage {
+  id: string
+  workspace_id: string
+  name: string
+  kind: StageKind
+  position: number
+}
+
+export interface Deal {
+  id: string
+  workspace_id: string
+  title: string
+  value: number | null
+  stage_id: string
+  position: number
+  contact_id: string | null
+  organization_id: string | null
+  expected_close: string | null
+  notes: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type DealInput = Pick<Deal, 'title' | 'value' | 'stage_id' | 'contact_id' | 'organization_id' | 'expected_close' | 'notes'>

@@ -23,6 +23,10 @@ export const routes: RouteObject[] = [
             lazy: page(() => import('./pages/app/WorkspaceLayout')),
             children: [
               { index: true, lazy: page(() => import('./pages/app/WorkspaceHome')) },
+              { path: 'deals', lazy: page(() => import('./pages/app/Deals')) },
+              { path: 'deals/new', lazy: page(() => import('./pages/app/DealEdit')) },
+              { path: 'deals/:dealId', lazy: page(() => import('./pages/app/DealEdit')) },
+              { path: 'settings', lazy: page(() => import('./pages/app/Settings')) },
               { path: 'contacts', lazy: page(() => import('./pages/app/Contacts')) },
               { path: 'contacts/new', lazy: page(() => import('./pages/app/ContactEdit')) },
               { path: 'contacts/:contactId', lazy: page(() => import('./pages/app/ContactEdit')) },

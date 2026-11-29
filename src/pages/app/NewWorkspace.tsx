@@ -3,11 +3,13 @@ import { Link, useNavigate } from 'react-router'
 import { createWorkspace, listWorkspaces } from '../../lib/api'
 import { signOut } from '../../lib/auth'
 import { Alert, AuthShell, Button, TextField, messageOf } from '../../components/ui'
+import { CurrencySelect } from '../../components/CurrencySelect'
 import { rememberWorkspace } from './lastWorkspace'
 
 export default function NewWorkspace() {
   const navigate = useNavigate()
   const [name, setName] = useState('')
+  const [currency, setCurrency] = useState('USD')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   // null while checking. With no workspaces, "Cancel" would just bounce back here (/app sends you to create one),
@@ -23,7 +25,7 @@ export default function NewWorkspace() {
     setBusy(true)
     setError(null)
     try {
-      const ws = await createWorkspace(name)
+      const ws = await createWorkspace(name, currency)
       rememberWorkspace(ws.id)
       navigate(`/app/w/${ws.id}`, { replace: true })
     } catch (err) {
@@ -55,6 +57,7 @@ export default function NewWorkspace() {
         {error && <Alert>{error}</Alert>}
         <TextField label="Workspace name" placeholder="The Corner Café" maxLength={80} required autoFocus
           value={name} onChange={(e) => setName(e.target.value)} />
+        <CurrencySelect value={currency} onChange={setCurrency} />
         <Button type="submit" className="w-full" disabled={busy || trimmed.length === 0}>{busy ? 'Creating…' : 'Create workspace'}</Button>
       </form>
     </AuthShell>

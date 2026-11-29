@@ -37,7 +37,7 @@ export function PipelinePreview() {
       <div className="p-4 sm:p-5">
         <div className="mb-4 flex items-center justify-between gap-3">
           <span className="font-bold">Deals</span>
-          <span className="rounded-lg bg-amber/20 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-dark">PREVIEW · M3</span>
+          <span className="rounded-lg bg-amber/20 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-dark">LIVE IN THE APP</span>
         </div>
         <div className="grid grid-cols-3 gap-2 sm:gap-3">
           {COLUMNS.map((col) => (

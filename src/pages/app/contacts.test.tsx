@@ -24,7 +24,7 @@ import ContactEdit from './ContactEdit'
 
 const MAYA = { id: 'u-maya', email: 'maya@cornercafe.test' }
 const VIC = { id: 'u-vic', email: 'vic@cornercafe.test' }
-const CAFE: Workspace = { id: 'ws-cafe', name: 'The Corner Café', created_by: MAYA.id, created_at: '2026-11-29' }
+const CAFE: Workspace = { id: 'ws-cafe', name: 'The Corner Café', created_by: MAYA.id, created_at: '2026-11-29', currency: 'USD' }
 const DENTAL: Organization = { id: 'org-1', workspace_id: CAFE.id, name: 'Northside Dental', website: null, phone: null, notes: null, tags: [], created_at: '2026-11-29', updated_at: '2026-11-29' }
 const contact = (id: string, name: string, extra: Partial<Contact> = {}): Contact => ({
   id, workspace_id: CAFE.id, name, email: null, phone: null, title: null, organization_id: null, notes: null, tags: [], custom: {},
@@ -117,7 +117,7 @@ describe('adding and editing a contact', () => {
 
   it('preselects the company when adding from a company page', async () => {
     renderAt('/app/w/ws-cafe/contacts/new?org=org-1')
-    expect(await screen.findByLabelText('Company')).toHaveValue('org-1')
+    await waitFor(() => expect(screen.getByLabelText('Company')).toHaveValue('org-1'))
   })
 
   it('viewers see the contact but cannot change it', async () => {

@@ -3,7 +3,7 @@
  * Security does not live here: the database's row level security decides what each user can see and do.
  */
 import { supabase } from './supabase'
-import type { Contact, ContactInput, CustomField, FieldKind, Invite, InviteInfo, Member, Organization, OrganizationInput, Role, Workspace } from './types'
+import type { Contact, ContactInput, CustomField, Deal, DealInput, FieldKind, Stage, Invite, InviteInfo, Member, Organization, OrganizationInput, Role, Workspace } from './types'
 
 /** Turn Supabase errors into plain messages people can act on. */
 function fail(error: { message: string } | null): never {
@@ -16,15 +16,16 @@ export async function listWorkspaces(): Promise<Workspace[]> {
   return data
 }
 
-export async function createWorkspace(name: string): Promise<Workspace> {
-  const { data, error } = await supabase.rpc('create_workspace', { ws_name: name.trim() })
+export async function createWorkspace(name: string, currency = 'USD'): Promise<Workspace> {
+  const { data, error } = await supabase.rpc('create_workspace', { ws_name: name.trim(), ws_currency: currency })
   if (error) fail(error)
   return data as Workspace
 }
 
-export async function renameWorkspace(id: string, name: string): Promise<void> {
-  const { error } = await supabase.from('workspaces').update({ name: name.trim() }).eq('id', id)
+export async function updateWorkspace(id: string, changes: { name: string; currency: string }): Promise<void> {
+  const { data, error } = await supabase.from('workspaces').update({ name: changes.name.trim(), currency: changes.currency }).eq('id', id).select('id')
   if (error) fail(error)
+  if (!data?.length) throw new Error('Only owners and admins can change workspace settings.')
 }
 
 export async function listMembers(workspaceId: string): Promise<Member[]> {
@@ -159,4 +160,66 @@ export async function addField(workspaceId: string, label: string, kind: FieldKi
 export async function deleteField(id: string): Promise<void> {
   const { error } = await supabase.from('custom_fields').delete().eq('id', id)
   if (error) fail(error)
+}
+
+/* ------------------------------------------------------------------ M3: deals pipeline */
+
+/** Postgres numeric can arrive as a string; the board wants numbers. */
+const normalizeDeal = (d: Deal): Deal => ({ ...d, value: d.value === null ? null : Number(d.value) })
+
+export async function listStages(workspaceId: string): Promise<Stage[]> {
+  const { data, error } = await supabase.from('pipeline_stages').select('*').eq('workspace_id', workspaceId).order('position')
+  if (error) fail(error)
+  return data
+}
+
+export async function listDeals(workspaceId: string): Promise<Deal[]> {
+  const { data, error } = await supabase.from('deals').select('*').eq('workspace_id', workspaceId).order('position')
+  if (error) fail(error)
+  return (data as Deal[]).map(normalizeDeal)
+}
+
+export async function getDeal(id: string): Promise<Deal | null> {
+  const { data, error } = await supabase.from('deals').select('*').eq('id', id).maybeSingle()
+  if (error) fail(error)
+  return data ? normalizeDeal(data) : null
+}
+
+export async function saveDeal(workspaceId: string, input: DealInput, userId: string, id?: string): Promise<Deal> {
+  const row = clean({ ...input })
+  const query = id
+    ? supabase.from('deals').update(row).eq('id', id)
+    : supabase.from('deals').insert({ ...row, workspace_id: workspaceId, created_by: userId, position: Date.now() })
+  const { data, error } = await query.select().single()
+  if (error) fail(error)
+  return normalizeDeal(data)
+}
+
+/** Drag and drop: put a deal in a stage at a position. */
+export async function moveDeal(id: string, stageId: string, position: number): Promise<void> {
+  const { data, error } = await supabase.from('deals').update({ stage_id: stageId, position }).eq('id', id).select('id')
+  if (error) fail(error)
+  if (!data?.length) throw new Error('You can’t move deals in this workspace.')
+}
+
+export async function deleteDeal(id: string): Promise<void> {
+  const { error } = await supabase.from('deals').delete().eq('id', id)
+  if (error) fail(error)
+}
+
+export type DealChange = { type: 'upsert'; deal: Deal } | { type: 'delete'; id: string }
+
+/**
+ * Live updates: whenever anyone on the team adds, moves or deletes a deal, every open board hears about it.
+ * Supabase Realtime only sends rows the person is allowed to see (it applies row level security).
+ */
+export function subscribeDeals(workspaceId: string, onChange: (c: DealChange) => void): () => void {
+  const channel = supabase
+    .channel(`deals:${workspaceId}`)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'deals', filter: `workspace_id=eq.${workspaceId}` }, (msg) => {
+      if (msg.eventType === 'DELETE') onChange({ type: 'delete', id: (msg.old as { id: string }).id })
+      else onChange({ type: 'upsert', deal: normalizeDeal(msg.new as Deal) })
+    })
+    .subscribe()
+  return () => { void supabase.removeChannel(channel) }
 }
