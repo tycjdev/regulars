@@ -26,5 +26,6 @@ export const LINKS = {
   youtube: 'https://www.youtube.com/@tycjdev',
   site: 'https://tycj.dev',
   github: 'https://github.com/tycjdev/regulars',
+  kofi: 'https://ko-fi.com/tycjdev',
   email: 'hello@tycj.dev',
 } as const

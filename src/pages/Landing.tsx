@@ -153,8 +153,11 @@ export default function Landing() {
             AI is the pair programmer. Every step is explained simply on the TYCJ channel, and all the code is open.
           </p>
           <div className="mt-9 flex flex-wrap gap-3">
-            <ExternalLink href={LINKS.youtube} className={`${BTN} bg-white text-ink hover:bg-white/90 focus-visible:ring-white/30`}>
-              <Youtube size={18} /> YouTube
+            <ExternalLink href={`${LINKS.youtube}?sub_confirmation=1`} className={`${BTN} bg-[#E11D48] text-white hover:bg-[#BE123C] focus-visible:ring-white/30`}>
+              <Youtube size={18} /> Subscribe on YouTube
+            </ExternalLink>
+            <ExternalLink href={LINKS.kofi} className={`${BTN} bg-amber text-ink hover:bg-[#E5A42E] focus-visible:ring-white/30`}>
+              <span aria-hidden="true">☕</span> Buy me a coffee
             </ExternalLink>
             <ExternalLink href={LINKS.site} className={`${BTN} border-2 border-white/20 text-white hover:border-white/50 focus-visible:ring-white/30`}>
               <Globe size={18} aria-hidden="true" /> tycj.dev
@@ -169,7 +172,12 @@ export default function Landing() {
       <footer className="border-t-2 border-line">
         <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-8 text-sm text-sub sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <span className="flex items-center gap-2.5"><Logo size={22} /><span className="font-semibold text-ink">Regulars</span><span className="font-mono text-xs text-mute">© 2026 TYCJ</span></span>
-          <a href={`mailto:${LINKS.email}`} className="font-semibold hover:text-brand">{LINKS.email}</a>
+          <span className="flex flex-wrap items-center gap-x-5 gap-y-2 font-semibold">
+            <ExternalLink href={LINKS.youtube} className="hover:text-brand">YouTube</ExternalLink>
+            <ExternalLink href={LINKS.kofi} className="hover:text-brand">Ko-fi</ExternalLink>
+            <ExternalLink href={LINKS.github} className="hover:text-brand">GitHub</ExternalLink>
+            <a href={`mailto:${LINKS.email}`} className="hover:text-brand">{LINKS.email}</a>
+          </span>
         </div>
       </footer>
     </>
