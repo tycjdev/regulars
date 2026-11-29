@@ -1,12 +1,10 @@
-/** Regulars mark: a coffee cup with a check, sitting on the TYCJ blue. */
+/** Regulars mark: a lowercase r with an amber dot, on the TYCJ blue. */
 export function Logo({ size = 32 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="8" fill="#2f5bea" />
-      <path d="M8 12h13v6a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6v-6Z" fill="#fff" />
-      <path d="M21 14h1.5a2.5 2.5 0 0 1 0 5H21" fill="none" stroke="#fff" strokeWidth="2" />
-      <path d="m11.5 17.5 2.2 2.2 4.3-4.4" fill="none" stroke="#2f5bea" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M12 6.5c0 1.2 1 1.4 1 2.6M16 6.5c0 1.2 1 1.4 1 2.6" fill="none" stroke="#f2b544" strokeWidth="1.6" strokeLinecap="round" />
+    <svg width={size} height={size} viewBox="0 0 256 256" aria-hidden="true">
+      <rect width="256" height="256" rx="60" fill="#1f46d6" />
+      <path d="M96 196V132A52 52 0 0 1 148 80H158" fill="none" stroke="#fff" strokeWidth="40" strokeLinecap="round" />
+      <circle cx="176" cy="180" r="20" fill="#F2B544" />
     </svg>
   )
 }
