@@ -14,7 +14,8 @@ const paddle = vi.hoisted(() => ({ billingReady: true, PRO_PRICE_PER_USER: 9, op
 const auth = vi.hoisted(() => ({ state: { user: null as null | { id: string; email: string }, loading: false, session: null } }))
 vi.mock('../../lib/api', () => api)
 vi.mock('../../lib/paddle', () => paddle)
-vi.mock('../../lib/auth', () => ({ useAuth: () => auth.state, signOut: vi.fn() }))
+const signOut = vi.hoisted(() => vi.fn())
+vi.mock('../../lib/auth', () => ({ useAuth: () => auth.state, signOut }))
 
 import WorkspaceLayout from './WorkspaceLayout'
 import Billing from './Billing'
@@ -91,5 +92,19 @@ describe('billing page', () => {
     api.getBilling.mockResolvedValue(PRO)
     paddle.openCheckout.mock.calls[0][0].onComplete()
     expect(await screen.findByText(/you’re on pro\. thank you for supporting regulars/i, {}, { timeout: 4000 })).toBeInTheDocument()
+  })
+
+  it('log out is inside the account menu: one click opens it, Escape closes it, the second click logs out', async () => {
+    renderAs('u-ben', FREE)
+    expect(await screen.findByRole('button', { name: 'Account: ben@cafe.test' })).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('menuitem', { name: /log out/i })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Account: ben@cafe.test' }))
+    expect(screen.getByRole('menu', { name: 'Account' })).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+    expect(signOut).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Account: ben@cafe.test' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: /log out/i }))
+    expect(signOut).toHaveBeenCalledTimes(1)
   })
 })

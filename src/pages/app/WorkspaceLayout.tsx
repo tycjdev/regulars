@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext, useParams } from 'react-router'
-import { Building2, Contact, CreditCard, Sparkles, History, Home, ListChecks, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, Settings, SquareKanban, Users, X, type LucideIcon } from 'lucide-react'
+import { Building2, ChevronsUpDown, Contact, CreditCard, Sparkles, History, Home, ListChecks, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, Settings, SquareKanban, Users, X, type LucideIcon } from 'lucide-react'
 import { getBilling, listMembers, listWorkspaces } from '../../lib/api'
 import { signOut, useAuth } from '../../lib/auth'
 import type { Member, Role, Workspace } from '../../lib/types'
@@ -97,6 +97,68 @@ function ProBadge() {
     <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-[.12em] text-ink">
       <Sparkles size={11} aria-hidden="true" />Pro
     </span>
+  )
+}
+
+/**
+ * Your account, at the bottom of the sidebar. Log out lives inside this menu (two clicks), so it's hard to hit by
+ * accident, without an "are you sure?" pop-up. Closes on Escape, on a click outside, or after choosing.
+ */
+function AccountMenu({ email, role, mini, settingsHref, onNavigate }:
+  { email: string; role: Role; mini: boolean; settingsHref: string; onNavigate: () => void }) {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    box.current?.querySelector<HTMLElement>('[role=menuitem]')?.focus()
+    const onDown = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { setOpen(false); trigger.current?.focus() }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault()
+        const items = [...(box.current?.querySelectorAll<HTMLElement>('[role=menuitem]') ?? [])]
+        const at = items.indexOf(document.activeElement as HTMLElement)
+        items[(at + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus()
+      }
+    }
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey) }
+  }, [open])
+
+  const item = 'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-semibold text-ink hover:bg-soft focus:bg-soft focus:outline-none'
+  return (
+    <div ref={box} className="relative">
+      <button ref={trigger} type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}
+        aria-label={`Account: ${email}`} title={mini ? email : undefined}
+        className={`flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${open ? 'bg-white/5' : ''} ${mini ? 'lg:justify-center' : ''}`}>
+        <Avatar email={email || '?'} size={32} />
+        <span className={`min-w-0 flex-1 ${mini ? 'lg:hidden' : ''}`}>
+          <span className="block truncate text-sm text-white/85">{email}</span>
+          <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-amber">{ROLE_LABEL[role]}</span>
+        </span>
+        <ChevronsUpDown size={16} aria-hidden="true" className={`shrink-0 text-white/40 ${mini ? 'lg:hidden' : ''}`} />
+      </button>
+      {open && (
+        <div role="menu" aria-label="Account"
+          className={`absolute z-50 w-60 rounded-2xl border border-line bg-white p-1.5 text-ink shadow-[0_18px_48px_rgba(17,24,39,.28)] ${
+            mini ? 'bottom-full left-0 mb-2 lg:bottom-0 lg:left-full lg:mb-0 lg:ml-3' : 'bottom-full left-0 right-0 mb-2 w-auto'}`}>
+          <div className="px-3 pb-2 pt-1.5">
+            <p className="truncate text-sm font-bold">{email}</p>
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-amber-dark">{ROLE_LABEL[role]}</p>
+          </div>
+          <div className="my-1 border-t border-line" />
+          <Link role="menuitem" to={settingsHref} className={item} onClick={() => { setOpen(false); onNavigate() }}>
+            <Settings size={17} aria-hidden="true" className="text-mute" />Settings
+          </Link>
+          <button role="menuitem" type="button" className={`${item} text-red-700 hover:bg-red-50 focus:bg-red-50`} onClick={() => void signOut()}>
+            <LogOut size={17} aria-hidden="true" />Log out
+          </button>
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -200,17 +262,7 @@ function Shell({ base, pro, workspace, workspaces, myRole, email, onSwitch, chil
         </nav>
 
         <div className="border-t border-white/10 p-3">
-          <div className={`flex items-center gap-3 px-2 py-2 ${center}`}>
-            <Avatar email={email || '?'} size={32} />
-            <span className={`min-w-0 flex-1 ${mini ? 'lg:hidden' : ''}`}>
-              <span className="block truncate text-sm text-white/85">{email}</span>
-              <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-amber">{ROLE_LABEL[myRole]}</span>
-            </span>
-          </div>
-          <button type="button" onClick={() => void signOut()} title={mini ? 'Log out' : undefined}
-            className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold text-white/60 hover:bg-white/5 hover:text-white ${center}`}>
-            <LogOut size={18} aria-hidden="true" /><span className={mini ? 'lg:sr-only' : ''}>Log out</span>
-          </button>
+          <AccountMenu email={email} role={myRole} mini={mini} settingsHref={`${base}/settings`} onNavigate={() => setOpen(false)} />
         </div>
       </aside>
 
