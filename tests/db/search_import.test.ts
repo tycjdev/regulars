@@ -34,6 +34,7 @@ beforeEach(async () => {
 
 describe('import', () => {
   it('imports 500 rows cleanly, creating companies once', async () => {
+    await db.exec("update public.plans set contacts = 500 where id = 'free'") // the demo's Pro size; the import itself is what's tested
     const data = Array.from({ length: 500 }, (_, i) => ({
       name: `Customer ${i + 1}`, email: `customer${i + 1}@example.test`, phone: `0917 555 ${String(i).padStart(4, '0')}`,
       company: i % 2 ? 'Northside Dental' : 'northside dental', tags: i % 10 === 0 ? ['VIP', 'regular'] : [], custom: {},

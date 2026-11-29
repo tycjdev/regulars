@@ -148,7 +148,7 @@ describe('limits come from the plan', () => {
     const addField = (ws: string, by: string, label: string) =>
       as(db, by, () => rows("insert into public.custom_fields (workspace_id, label, kind, position) values ($1, $2, 'text', 0)", [ws, label]))
     await addField(cafe, MAYA, 'Usual order')
-    await expect(addField(cafe, MAYA, 'Birthday')).rejects.toThrow(/limit of 1 custom fields/)
+    await expect(addField(cafe, MAYA, 'Birthday')).rejects.toThrow(/includes 1 custom fields/)
     await apply(event('subscription.created'))
     await addField(cafe, MAYA, 'Birthday')
   })

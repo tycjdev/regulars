@@ -107,13 +107,22 @@ describe('changing roles', () => {
 })
 
 describe('flood limits', () => {
-  it('a workspace can have at most 50 custom fields', async () => {
-    await as(db, MAYA, () => rows("insert into public.custom_fields (workspace_id, label) select $1, 'Field ' || g from generate_series(1, 50) g", [cafe]))
-    await expect(as(db, MAYA, () => rows("insert into public.custom_fields (workspace_id, label) values ($1, 'One too many')", [cafe]))).rejects.toThrow(/limit of 50 custom fields/)
+  it('the free demo allows 5 custom fields, and says what Pro would give', async () => {
+    await as(db, MAYA, () => rows("insert into public.custom_fields (workspace_id, label) select $1, 'Field ' || g from generate_series(1, 5) g", [cafe]))
+    await expect(as(db, MAYA, () => rows("insert into public.custom_fields (workspace_id, label) values ($1, 'One too many')", [cafe])))
+      .rejects.toThrow('The free demo includes 5 custom fields. Upgrade to Pro on the Billing page (test card, no real charge) for up to 20.')
   })
 
-  it('one person can own at most 10 workspaces', async () => {
-    for (let i = 0; i < 9; i++) await as(db, LEO, () => rows('select public.create_workspace($1)', [`Bakery ${i}`]))
-    await expect(as(db, LEO, () => rows("select public.create_workspace('Number eleven')"))).rejects.toThrow(/up to 10 workspaces/)
+  it('a bulk insert that would cross the limit is refused as a whole', async () => {
+    await expect(as(db, MAYA, () => rows("insert into public.contacts (workspace_id, name, created_by) select $1, 'C' || g, $2 from generate_series(1, 101) g", [cafe, MAYA])))
+      .rejects.toThrow(/includes 100 contacts/)
+    expect(await as(db, MAYA, () => one('select count(*)::int as n from public.contacts'))).toEqual({ n: 0 })
+  })
+
+  it('one person can own at most 2 workspaces in the demo, but can still join others', async () => {
+    await as(db, LEO, () => rows("select public.create_workspace('Bakery two')"))
+    await expect(as(db, LEO, () => rows("select public.create_workspace('Number three')"))).rejects.toThrow(/own up to 2 workspaces/)
+    await join(LEO, 'leo@bakery.test', 'member') // joining Maya's café doesn't count
+    expect(await role(LEO)).toBe('member')
   })
 })

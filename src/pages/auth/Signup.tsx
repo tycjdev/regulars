@@ -59,7 +59,7 @@ export default function Signup() {
   return (
     <AuthShell
       title="Create your account"
-      subtitle="Free while Regulars is being built."
+      subtitle="Try the Regulars demo for free."
       footer={<>Already have an account? <Link className="font-semibold text-brand hover:underline" to={`/login?next=${encodeURIComponent(next)}`}>Log in</Link></>}
     >
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
@@ -68,6 +68,10 @@ export default function Signup() {
         <TextField label="Password" type="password" autoComplete="new-password" required minLength={MIN_PASSWORD}
           hint={`At least ${MIN_PASSWORD} characters.`} value={password} onChange={(e) => setPassword(e.target.value)} />
         <div className="pt-1"><Turnstile ref={bot} onToken={setCaptcha} /></div>
+        <p role="note" className="rounded-xl border-2 border-brand/15 bg-brand-tint px-4 py-3 text-xs leading-relaxed text-sub">
+          <strong className="text-ink">This is a public demo.</strong> Please don’t store real customer data. Limits are small, payments are test-only,
+          and emails (like this sign-up confirmation) can be late or missing if the demo’s free daily email quota runs out.
+        </p>
         <Button type="submit" className="w-full" disabled={busy || !email || !password || !captcha}>{busy ? 'Creating account…' : 'Create account'}</Button>
       </form>
     </AuthShell>

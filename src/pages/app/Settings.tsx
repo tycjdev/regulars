@@ -61,7 +61,7 @@ export default function Settings() {
         <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-amber/20 text-amber-dark"><Bell size={24} aria-hidden="true" /></span>
         <div className="min-w-0 flex-1">
           <h2 id="mine-h" className="text-lg font-bold">Your morning email</h2>
-          <p className="mt-1 text-sm leading-relaxed text-sub">At 8 am, a short list of your tasks that are due today or overdue. Only sent when there’s something due.</p>
+          <p className="mt-1 text-sm leading-relaxed text-sub">At 8 am, a short list of your tasks that are due today or overdue. Only sent when there’s something due. In the demo, it can be late or missing if the free daily email quota runs out.</p>
         </div>
         <button type="button" role="switch" aria-checked={digest} aria-label="Email me my tasks each morning" onClick={() => void toggleDigest()}
           className={`relative mt-1 inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/25 ${digest ? 'bg-brand' : 'bg-ink/20'}`}>

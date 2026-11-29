@@ -8,6 +8,11 @@ const api = vi.hoisted(() => ({
   listMembers: vi.fn(),
   getBilling: vi.fn(),
   openBillingPortal: vi.fn(),
+  listPlans: vi.fn(() => Promise.resolve([
+    { id: 'free', name: 'Free', contacts: 100, companies: 50, deals: 100, tasks: 200, activities: 500, fields: 5, invites: 10, owned_workspaces: 2 },
+    { id: 'pro', name: 'Pro', contacts: 500, companies: 200, deals: 500, tasks: 1000, activities: 2000, fields: 20, invites: 50, owned_workspaces: 2 },
+  ])),
+  getUsage: vi.fn(() => Promise.resolve({ contacts: 85, companies: 3, deals: 12 })),
   searchWorkspace: vi.fn(),
 }))
 const paddle = vi.hoisted(() => ({ billingReady: true, PRO_PRICE_PER_USER: 9, openCheckout: vi.fn() }))
@@ -106,5 +111,20 @@ describe('billing page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Account: ben@cafe.test' }))
     await userEvent.click(screen.getByRole('menuitem', { name: /log out/i }))
     expect(signOut).toHaveBeenCalledTimes(1)
+  })
+
+  it('says it is a demo with test-only payments, and shows the limits of each plan and the usage of this workspace', async () => {
+    renderAs('u-maya', FREE)
+    expect(await screen.findByText(/this is a live demo\. no real money is ever charged/i)).toBeInTheDocument()
+    expect(screen.getByText('4242 4242 4242 4242')).toBeInTheDocument()
+    expect(await screen.findAllByText('Up to 100 contacts')).toHaveLength(1)
+    expect(screen.getByText('Up to 500 contacts')).toBeInTheDocument()
+    expect(await screen.findByRole('progressbar', { name: 'Contacts' })).toHaveAttribute('aria-valuenow', '85')
+    expect(screen.getByText('85 / 100')).toBeInTheDocument()
+  })
+
+  it('on Pro, usage is measured against the Pro limits', async () => {
+    renderAs('u-maya', PRO)
+    expect(await screen.findByText('85 / 500')).toBeInTheDocument()
   })
 })

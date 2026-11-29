@@ -4,7 +4,7 @@
  */
 import { supabase } from './supabase'
 import { browserTimezone } from './format'
-import type { Billing, PlanId, Subscription, Activity, ActivityKind, AuditEntry, Contact, ContactInput, Task, TaskInput, CustomField, Deal, DealInput, FieldKind, Stage, Invite, InviteInfo, Member, Organization, OrganizationInput, Role, Workspace } from './types'
+import type { Billing, Plan, PlanId, Subscription, Usage, Activity, ActivityKind, AuditEntry, Contact, ContactInput, Task, TaskInput, CustomField, Deal, DealInput, FieldKind, Stage, Invite, InviteInfo, Member, Organization, OrganizationInput, Role, Workspace } from './types'
 
 /** Turn Supabase errors into plain messages people can act on. */
 function fail(error: { message: string } | null): never {
@@ -342,4 +342,21 @@ export async function openBillingPortal(workspaceId: string): Promise<string> {
   const { url } = await billingAction<{ url?: string }>('portal', workspaceId)
   if (!url) throw new Error('Could not open the billing portal. Please try again.')
   return url
+}
+
+export async function listPlans(): Promise<Plan[]> {
+  const { data, error } = await supabase.from('plans').select('*')
+  if (error) fail(error)
+  return data as Plan[]
+}
+
+/** How much of the plan this workspace uses, for the bars on the billing page. */
+export async function getUsage(workspaceId: string): Promise<Usage> {
+  const count = async (table: string) => {
+    const { count: n, error } = await supabase.from(table).select('id', { count: 'exact', head: true }).eq('workspace_id', workspaceId)
+    if (error) fail(error)
+    return n ?? 0
+  }
+  const [contacts, companies, deals] = await Promise.all([count('contacts'), count('organizations'), count('deals')])
+  return { contacts, companies, deals }
 }

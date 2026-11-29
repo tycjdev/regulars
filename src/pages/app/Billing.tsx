@@ -1,14 +1,32 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Check, CreditCard, ExternalLink, PartyPopper, Sparkles } from 'lucide-react'
-import { getBilling, openBillingPortal } from '../../lib/api'
+import { Check, CreditCard, ExternalLink, FlaskConical, PartyPopper, Sparkles } from 'lucide-react'
+import { getBilling, getUsage, listPlans, openBillingPortal } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
-import { canManageTeam, type Billing as BillingInfo } from '../../lib/types'
+import { canManageTeam, type Billing as BillingInfo, type Plan, type Usage } from '../../lib/types'
 import { PRO_PRICE_PER_USER, billingReady, openCheckout } from '../../lib/paddle'
 import { Alert, Button, Chip, PageHeader, Spinner, messageOf } from '../../components/ui'
 import { useWorkspace } from './WorkspaceLayout'
 
-const FREE = ['Contacts, companies and deals', 'Tasks and the morning email', 'Search, import and export', 'Roles and the activity log']
-const PRO = ['Everything in Free', 'Priority support from the builder', 'Early access to reports and AI helpers', 'Keeps Regulars independent and ad-free']
+const n = (x: number) => x.toLocaleString()
+const freeList = (p: Plan) => [`Up to ${n(p.contacts)} contacts`, `${n(p.companies)} companies and ${n(p.deals)} deals`, `${p.fields} custom fields`, 'Every feature: tasks, morning email, search, import, roles, activity log']
+const proList = (p: Plan) => [`Up to ${n(p.contacts)} contacts`, `${n(p.companies)} companies and ${n(p.deals)} deals`, `${p.fields} custom fields`, 'Everything in Free']
+
+/** One line of "how much of the plan is used". Amber from 80%, red when full. */
+function UsageBar({ label, used, cap }: { label: string; used: number; cap: number }) {
+  const pct = Math.min(100, Math.round((used / Math.max(cap, 1)) * 100))
+  const tone = pct >= 100 ? 'bg-red-500' : pct >= 80 ? 'bg-amber' : 'bg-brand'
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-3 text-sm">
+        <span className="font-semibold">{label}</span>
+        <span className="font-mono text-xs text-sub">{n(used)} / {n(cap)}</span>
+      </div>
+      <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-ink/10" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={cap} aria-valuenow={used}>
+        <div className={`h-full rounded-full ${tone}`} style={{ width: `${pct}%` }} />
+      </div>
+    </div>
+  )
+}
 
 const dateOf = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }) : '')
 
@@ -16,6 +34,8 @@ export default function Billing() {
   const { workspace, myRole, members, reload } = useWorkspace()
   const { user } = useAuth()
   const [info, setInfo] = useState<BillingInfo | null>(null)
+  const [plans, setPlans] = useState<Plan[]>([])
+  const [usage, setUsage] = useState<Usage | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [waiting, setWaiting] = useState(false)
@@ -33,8 +53,10 @@ export default function Billing() {
 
   useEffect(() => {
     load().catch((e) => setError(messageOf(e)))
+    listPlans().then(setPlans).catch(() => setPlans([]))
+    getUsage(workspace.id).then(setUsage).catch(() => setUsage(null))
     return () => { if (timer.current) window.clearInterval(timer.current) }
-  }, [load])
+  }, [load, workspace.id])
 
   /** Paddle confirms the payment to our webhook a few seconds after checkout closes; check until it lands. */
   function waitForUpgrade() {
@@ -82,12 +104,22 @@ export default function Billing() {
   if (!info) return error ? <Alert>{error}</Alert> : <Spinner />
   const sub = info.subscription
   const pro = info.plan === 'pro'
+  const freePlan = plans.find((p) => p.id === 'free')
+  const proPlan = plans.find((p) => p.id === 'pro')
+  const current = pro ? proPlan : freePlan
 
   return (
     <div className="max-w-4xl">
       <PageHeader eyebrow="// Billing" title="Plan and" highlight="billing"
         subtitle={<>Regulars is free to use. Pro is <strong>${PRO_PRICE_PER_USER} per user, per month</strong>, billed for {workspace.name} only.</>} />
       {error && <div className="mb-6"><Alert>{error}</Alert></div>}
+      <section aria-label="This is a demo" className="mb-8 flex items-start gap-4 rounded-2xl border-2 border-brand/20 bg-brand-tint p-5 sm:p-6">
+        <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-brand text-white"><FlaskConical size={22} aria-hidden="true" /></span>
+        <div className="text-sm leading-relaxed text-ink">
+          <p className="font-bold">This is a live demo. No real money is ever charged.</p>
+          <p className="mt-1 text-sub">Payments run in Paddle’s test mode. To try Pro, use the test card <span className="whitespace-nowrap font-mono font-semibold text-ink">4242 4242 4242 4242</span>, any future expiry date and CVC <span className="font-mono font-semibold text-ink">100</span>. A real card won’t work here.</p>
+        </div>
+      </section>
       {thanks && (
         <section role="status" className="mb-8 flex items-start gap-4 rounded-2xl border-2 border-amber/50 bg-amber/10 p-6">
           <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-amber text-ink"><PartyPopper size={24} aria-hidden="true" /></span>
@@ -110,7 +142,7 @@ export default function Billing() {
           <p className="mt-2 text-3xl font-extrabold">$0</p>
           <p className="text-sm text-mute">forever</p>
           <ul className="mt-6 space-y-2.5 text-sm text-sub">
-            {FREE.map((f) => <li key={f} className="flex gap-2"><Check size={18} className="shrink-0 text-won" aria-hidden="true" />{f}</li>)}
+            {(freePlan ? freeList(freePlan) : []).map((f) => <li key={f} className="flex gap-2"><Check size={18} className="shrink-0 text-won" aria-hidden="true" />{f}</li>)}
           </ul>
         </section>
 
@@ -125,7 +157,7 @@ export default function Billing() {
               : <>{seats} {seats === 1 ? 'person' : 'people'} in this workspace = ${PRO_PRICE_PER_USER * seats} / month</>}
           </p>
           <ul className="mt-6 space-y-2.5 text-sm text-sub">
-            {PRO.map((f) => <li key={f} className="flex gap-2"><Check size={18} className="shrink-0 text-won" aria-hidden="true" />{f}</li>)}
+            {(proPlan ? proList(proPlan) : []).map((f) => <li key={f} className="flex gap-2"><Check size={18} className="shrink-0 text-won" aria-hidden="true" />{f}</li>)}
           </ul>
           <div className="mt-8">
             {pro ? (
@@ -142,6 +174,18 @@ export default function Billing() {
           </div>
         </section>
       </div>
+
+      {usage && current && (
+        <section aria-labelledby="usage-h" className="card mt-6 p-6 sm:p-8">
+          <h2 id="usage-h" className="text-lg font-bold">What {workspace.name} uses</h2>
+          <p className="mt-1 text-sm text-sub">Out of what the {current.name} plan includes. Nothing is ever deleted: at a limit, you just can’t add more.</p>
+          <div className="mt-6 grid gap-5 sm:grid-cols-3">
+            <UsageBar label="Contacts" used={usage.contacts} cap={current.contacts} />
+            <UsageBar label="Companies" used={usage.companies} cap={current.companies} />
+            <UsageBar label="Deals" used={usage.deals} cap={current.deals} />
+          </div>
+        </section>
+      )}
 
       <p className="mt-8 max-w-2xl text-xs leading-relaxed text-mute">
         Payments are handled by Paddle, our reseller and merchant of record, so they also take care of sales tax and VAT. Your card details go to Paddle, never to Regulars.

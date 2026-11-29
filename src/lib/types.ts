@@ -165,3 +165,6 @@ export interface Subscription {
   scheduled_change_at: string | null
 }
 export interface Billing { plan: PlanId; subscription: Subscription | null }
+
+export interface Plan { id: PlanId; name: string; contacts: number; companies: number; deals: number; tasks: number; activities: number; fields: number; invites: number; owned_workspaces: number }
+export interface Usage { contacts: number; companies: number; deals: number }

@@ -259,3 +259,12 @@ export async function changeRole(wsId: string, userId: string, role: Role) {
 export const getBilling = async (): Promise<import('../src/lib/types').Billing> => wait({ plan: 'free', subscription: null })
 export const syncSeats = async () => wait(undefined)
 export async function openBillingPortal(): Promise<string> { throw new Error('Billing is not available in the demo.') }
+const DEMO_PLANS: import('../src/lib/types').Plan[] = [
+  { id: 'free', name: 'Free', contacts: 100, companies: 50, deals: 100, tasks: 200, activities: 500, fields: 5, invites: 10, owned_workspaces: 2 },
+  { id: 'pro', name: 'Pro', contacts: 500, companies: 200, deals: 500, tasks: 1000, activities: 2000, fields: 20, invites: 50, owned_workspaces: 2 },
+]
+export const listPlans = async () => wait(DEMO_PLANS)
+export async function getUsage(wsId: string) {
+  const db = load()
+  return wait({ contacts: db.contacts.filter((c) => c.workspace_id === wsId).length, companies: db.orgs.filter((o) => o.workspace_id === wsId).length, deals: db.deals.filter((d) => d.workspace_id === wsId).length })
+}
