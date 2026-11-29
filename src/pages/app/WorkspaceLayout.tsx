@@ -62,7 +62,7 @@ export default function WorkspaceLayout() {
   }
 
   const tab = ({ isActive }: { isActive: boolean }) =>
-    `relative inline-flex shrink-0 items-center gap-2 px-1 py-3.5 text-sm font-semibold transition-colors after:absolute after:inset-x-0 after:-bottom-px after:h-[3px] after:rounded-full after:content-[''] ${
+    `relative inline-flex shrink-0 items-center gap-2 px-1 py-3.5 text-sm font-semibold transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:rounded-full after:content-[''] ${
       isActive ? 'text-white after:bg-amber' : 'text-white/60 after:bg-transparent hover:text-white'
     }`
 
@@ -89,7 +89,7 @@ export default function WorkspaceLayout() {
             </button>
           </div>
         </div>
-        <nav aria-label="Workspace" className="mx-auto mt-1 flex max-w-6xl items-center gap-5 overflow-x-auto px-4 sm:gap-6 sm:px-6">
+        <nav aria-label="Workspace" className="mx-auto mt-1 flex max-w-6xl items-center gap-5 overflow-x-auto overflow-y-hidden [scrollbar-width:none] px-4 sm:gap-6 sm:px-6">
           <NavLink end to={`/app/w/${workspace.id}`} className={tab}><Home size={16} aria-hidden="true" />Home</NavLink>
           <NavLink to={`/app/w/${workspace.id}/deals`} className={tab}><SquareKanban size={16} aria-hidden="true" />Deals</NavLink>
           <NavLink to={`/app/w/${workspace.id}/contacts`} className={tab}><Contact size={16} aria-hidden="true" />Contacts</NavLink>
