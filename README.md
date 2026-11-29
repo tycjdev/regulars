@@ -13,8 +13,8 @@ Every milestone is explained simply on the [TYCJ YouTube channel](https://www.yo
 | # | Milestone | Status |
 |---|---|---|
 | M0 | Foundations: project, tests, CI, deploys | ✅ Done |
-| M1 | Accounts & companies (each company's data kept separate) | Next |
-| M2 | Contacts & companies | |
+| M1 | Accounts & companies (each company's data kept separate) | ✅ Done |
+| M2 | Contacts & companies | Next |
 | M3 | Deals pipeline (live drag-and-drop board) | |
 | M4 | Activity & tasks, reminder emails | |
 | M5 | Search, import, export | |
@@ -37,22 +37,37 @@ Every milestone is explained simply on the [TYCJ YouTube channel](https://www.yo
 
 ## Run it locally
 
-Requires Node 20 or newer.
+Requires Node 20 or newer, and a Supabase project.
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173
-npm run check      # lint, type check, tests and production build
+cp .env.example .env.local   # then fill in your Supabase URL and publishable key
+npm run dev                  # http://localhost:5173
+npm run check                # lint, type check, tests and production build
 ```
+
+## How data stays separate
+
+Each company is a **workspace**. Every table has Postgres **row level security**, so the database itself only returns
+rows from workspaces you belong to, no matter what the app asks for. Joining happens only through
+`create_workspace()` (you become the owner) or `accept_invite()` (the invite must match your email, works once, expires in 7 days).
+
+The rules live in [`supabase/migrations`](supabase/migrations) and are tested in [`tests/db`](tests/db):
+the tests apply the real migrations to an in-process Postgres ([PGlite](https://pglite.dev)) and try every way for one
+company to read, change or join another's data. No Docker needed; they run on every push.
+
+Apply migrations to the hosted project with `npx supabase db push --remote`.
 
 ## Project layout
 
 ```
 src/
-  App.tsx              landing page
-  components/          Logo, brand icons, pipeline preview
-  data/roadmap.ts      milestones shown on the page (single source of truth)
-  App.test.tsx         tests
+  pages/               landing, auth (log in, sign up), app (workspaces, team), invite
+  lib/                 supabase client, auth state, api (every database call), types
+  components/          shared UI, logo, brand icons
+  data/roadmap.ts      milestones shown on the landing page
+supabase/migrations/   database tables, security rules, functions
+tests/db/              security tests for the rules (PGlite)
 public/_headers        security headers for Cloudflare Pages
 .github/workflows/     CI
 ```

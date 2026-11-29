@@ -1,8 +1,9 @@
 import { Contact, SquareKanban, BellRing, ShieldCheck, FileSpreadsheet, Sparkles, Globe, Check } from 'lucide-react'
-import { Github, Youtube } from './components/BrandIcons'
-import { Logo } from './components/Logo'
-import { PipelinePreview } from './components/PipelinePreview'
-import { MILESTONES, LINKS } from './data/roadmap'
+import { Link } from 'react-router'
+import { Github, Youtube } from '../components/BrandIcons'
+import { Logo } from '../components/Logo'
+import { PipelinePreview } from '../components/PipelinePreview'
+import { MILESTONES, LINKS } from '../data/roadmap'
 
 const FEATURES = [
   { icon: Contact, title: 'Contacts & companies', text: 'Every customer, the business they belong to, and everything you know about them.', when: 'M2' },
@@ -21,7 +22,7 @@ function ExternalLink({ href, children, className }: { href: string; children: R
   )
 }
 
-export default function App() {
+export default function Landing() {
   const done = MILESTONES.filter((m) => m.status === 'done').length
   return (
     <>
@@ -39,9 +40,10 @@ export default function App() {
             <a href="#features" className="hidden px-2 py-1 text-sub hover:text-ink sm:inline">Features</a>
             <a href="#roadmap" className="hidden px-2 py-1 text-sub hover:text-ink sm:inline">Roadmap</a>
             <ExternalLink href={LINKS.github} className="hidden px-2 py-1 text-sub hover:text-ink sm:inline">GitHub</ExternalLink>
-            <ExternalLink href={LINKS.youtube} className="rounded-lg bg-ink px-3.5 py-2 text-white hover:bg-ink/85">
-              Follow the build
-            </ExternalLink>
+            <Link to="/login" className="px-2 py-1 text-sub hover:text-ink">Log in</Link>
+            <Link to="/signup" className="rounded-lg bg-ink px-3.5 py-2 text-white hover:bg-ink/85">
+              Try it free
+            </Link>
           </div>
         </nav>
       </header>

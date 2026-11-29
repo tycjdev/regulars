@@ -1,0 +1,49 @@
+import { useState, type FormEvent } from 'react'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
+import { supabase } from '../../lib/supabase'
+import { useAuth } from '../../lib/auth'
+import { Alert, AuthShell, Button, TextField } from '../../components/ui'
+import { safeNext } from './next'
+
+export default function Login() {
+  const { user } = useAuth()
+  const [params] = useSearchParams()
+  const next = safeNext(params.get('next'))
+  const navigate = useNavigate()
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  if (user) return <Navigate to={next} replace />
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
+    setBusy(false)
+    if (error) {
+      setError(error.message === 'Email not confirmed'
+        ? 'Please confirm your email first. Check your inbox for the link we sent.'
+        : 'That email and password don’t match. Try again.')
+      return
+    }
+    navigate(next, { replace: true })
+  }
+
+  return (
+    <AuthShell
+      title="Welcome back"
+      subtitle="Log in to your Regulars workspace."
+      footer={<>New here? <Link className="font-semibold text-brand hover:underline" to={`/signup?next=${encodeURIComponent(next)}`}>Create an account</Link></>}
+    >
+      <form onSubmit={onSubmit} className="space-y-4" noValidate>
+        {error && <Alert>{error}</Alert>}
+        <TextField label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+        <TextField label="Password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <Button type="submit" className="w-full" disabled={busy || !email || !password}>{busy ? 'Logging in…' : 'Log in'}</Button>
+      </form>
+    </AuthShell>
+  )
+}
