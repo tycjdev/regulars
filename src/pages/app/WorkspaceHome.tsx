@@ -1,33 +1,50 @@
 import { Link } from 'react-router'
-import { Contact, SquareKanban, Users } from 'lucide-react'
+import { ArrowRight, Contact, SquareKanban, Users } from 'lucide-react'
 import { useWorkspace } from './WorkspaceLayout'
 import { canManageTeam } from '../../lib/types'
+import { Avatar, PageHeader } from '../../components/ui'
+
+const SOON = [
+  { icon: Contact, title: 'Contacts', text: 'Your customer list, with tags and your own fields.', when: 'M2' },
+  { icon: SquareKanban, title: 'Deals', text: 'The drag-and-drop pipeline, in your own currency.', when: 'M3' },
+]
 
 export default function WorkspaceHome() {
   const { workspace, members, myRole } = useWorkspace()
   return (
     <div>
-      <h1 className="text-3xl font-bold tracking-tight">{workspace.name}</h1>
-      <p className="mt-2 text-sub">
-        {members.length === 1 ? 'Just you so far.' : `${members.length} people on this team.`}
-      </p>
+      <PageHeader
+        eyebrow="// Workspace"
+        title={workspace.name}
+        subtitle={members.length === 1 ? 'Just you so far.' : `${members.length} people on this team.`}
+      />
 
-      <div className="mt-8 grid gap-4 md:grid-cols-3">
-        <Link to={`/app/w/${workspace.id}/team`} className="rounded-2xl border border-line bg-white p-5 hover:border-brand/40">
-          <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-brand text-white"><Users size={20} aria-hidden="true" /></span>
-          <h2 className="mt-3 font-semibold">{canManageTeam(myRole) ? 'Invite your team' : 'See your team'}</h2>
-          <p className="mt-1 text-sm text-sub">Everyone you add sees this workspace, and nothing from anyone else’s.</p>
+      <div className="grid gap-5 md:grid-cols-3">
+        <Link to={`/app/w/${workspace.id}/team`}
+          className="card group flex flex-col p-7 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-[3px] hover:border-brand/40 hover:shadow-card-hover motion-reduce:hover:translate-y-0">
+          <span className="inline-flex h-12 w-12 items-center justify-center rounded-[14px] bg-brand text-white"><Users size={24} aria-hidden="true" /></span>
+          <h2 className="mt-5 text-lg font-bold">{canManageTeam(myRole) ? 'Invite your team' : 'See your team'}</h2>
+          <p className="mt-2 flex-1 text-[15px] leading-relaxed text-sub">Everyone you add sees this workspace, and nothing from anyone else’s.</p>
+          <div className="mt-6 flex items-center justify-between">
+            <span className="flex -space-x-2">
+              {members.slice(0, 5).map((m) => <span key={m.user_id} className="rounded-xl ring-[3px] ring-white"><Avatar email={m.email} size={30} /></span>)}
+            </span>
+            <span className="inline-flex items-center gap-1 text-sm font-bold text-brand">
+              Open <ArrowRight size={16} className="transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+            </span>
+          </div>
         </Link>
-        <div className="rounded-2xl border border-dashed border-line p-5">
-          <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-cream text-sub"><Contact size={20} aria-hidden="true" /></span>
-          <h2 className="mt-3 font-semibold">Contacts</h2>
-          <p className="mt-1 text-sm text-sub">Your customer list arrives in the next milestone (M2).</p>
-        </div>
-        <div className="rounded-2xl border border-dashed border-line p-5">
-          <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-cream text-sub"><SquareKanban size={20} aria-hidden="true" /></span>
-          <h2 className="mt-3 font-semibold">Deals</h2>
-          <p className="mt-1 text-sm text-sub">The drag-and-drop pipeline comes in M3.</p>
-        </div>
+
+        {SOON.map(({ icon: Icon, title, text, when }) => (
+          <div key={title} className="flex flex-col rounded-[20px] border-2 border-dashed border-ink/15 p-7">
+            <div className="flex items-start justify-between">
+              <span className="inline-flex h-12 w-12 items-center justify-center rounded-[14px] bg-white text-mute"><Icon size={24} aria-hidden="true" /></span>
+              <span className="rounded-lg bg-amber/20 px-2 py-1 font-mono text-[11px] font-semibold text-amber-dark">SOON · {when}</span>
+            </div>
+            <h2 className="mt-5 text-lg font-bold text-ink/80">{title}</h2>
+            <p className="mt-2 text-[15px] leading-relaxed text-mute">{text}</p>
+          </div>
+        ))}
       </div>
     </div>
   )

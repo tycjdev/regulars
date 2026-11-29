@@ -11,8 +11,8 @@ export interface Milestone {
 export const MILESTONES: Milestone[] = [
   { id: 'M0', title: 'Foundations', summary: 'Project setup, automatic tests, and this page live at crm.tycj.dev.', status: 'done' },
   { id: 'M1', title: 'Accounts & companies', summary: 'Sign up, create your company, invite your team. Every company’s data stays separate.', status: 'done' },
-  { id: 'M2', title: 'Contacts & companies', summary: 'Your customer list, with tags and your own custom fields.', status: 'next' },
-  { id: 'M3', title: 'Deals pipeline', summary: 'A drag-and-drop board that updates live for your whole team.', status: 'next' },
+  { id: 'M2', title: 'Contacts & companies', summary: 'Your customer list, with tags and your own custom fields.', status: 'now' },
+  { id: 'M3', title: 'Deals pipeline', summary: 'A drag-and-drop board that updates live for your whole team, in your own currency.', status: 'next' },
   { id: 'M4', title: 'Activity & tasks', summary: 'Notes, a timeline per customer, and follow-up reminders by email.', status: 'next' },
   { id: 'M5', title: 'Search, import, export', summary: 'Find anything, and bring your spreadsheet in or out.', status: 'next' },
   { id: 'M6', title: 'Roles & audit', summary: 'Owner, admin, member, viewer, and a log of who changed what.', status: 'next' },

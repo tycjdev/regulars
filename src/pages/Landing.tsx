@@ -1,4 +1,4 @@
-import { Contact, SquareKanban, BellRing, ShieldCheck, FileSpreadsheet, Sparkles, Globe, Check } from 'lucide-react'
+import { Contact, SquareKanban, BellRing, ShieldCheck, FileSpreadsheet, Sparkles, Globe, Check, ArrowRight } from 'lucide-react'
 import { Link } from 'react-router'
 import { Github, Youtube } from '../components/BrandIcons'
 import { Logo } from '../components/Logo'
@@ -7,7 +7,7 @@ import { MILESTONES, LINKS } from '../data/roadmap'
 
 const FEATURES = [
   { icon: Contact, title: 'Contacts & companies', text: 'Every customer, the business they belong to, and everything you know about them.', when: 'M2' },
-  { icon: SquareKanban, title: 'Deals pipeline', text: 'Drag deals from lead to won. Your whole team sees changes live.', when: 'M3' },
+  { icon: SquareKanban, title: 'Deals pipeline', text: 'Drag deals from lead to won, in your own currency. Your whole team sees changes live.', when: 'M3' },
   { icon: BellRing, title: 'Tasks & reminders', text: 'Never forget a follow-up. Reminders land in your inbox.', when: 'M4' },
   { icon: ShieldCheck, title: 'Your data, kept separate', text: 'Each company’s data is locked to that company by the database itself.', when: 'M1' },
   { icon: FileSpreadsheet, title: 'Import & export', text: 'Bring your spreadsheet in, take your data out. It’s yours.', when: 'M5' },
@@ -22,126 +22,155 @@ function ExternalLink({ href, children, className }: { href: string; children: R
   )
 }
 
+function SectionTitle({ eyebrow, title, children }: { eyebrow: string; title: string; children: React.ReactNode }) {
+  return (
+    <div className="max-w-2xl">
+      <p className="eyebrow text-brand">{eyebrow}</p>
+      <h2 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">{title}</h2>
+      <span className="uline mt-4" />
+      <p className="mt-5 text-[15px] leading-relaxed text-sub sm:text-base">{children}</p>
+    </div>
+  )
+}
+
+const BTN = 'inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-[15px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-4'
+
 export default function Landing() {
   const done = MILESTONES.filter((m) => m.status === 'done').length
+  const pct = Math.round((done / MILESTONES.length) * 100)
   return (
     <>
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:rounded focus:bg-white focus:px-3 focus:py-2">
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:text-ink">
         Skip to content
       </a>
-      <header className="border-b border-line bg-cream/80 backdrop-blur">
-        <nav className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6" aria-label="Main">
-          <a href="/" className="flex items-center gap-2.5 font-bold" aria-label="Regulars home">
-            <Logo />
-            <span className="text-lg">Regulars</span>
-            <span className="hidden text-xs font-medium text-sub sm:inline">by TYCJ</span>
-          </a>
-          <div className="flex items-center gap-1 text-sm font-medium sm:gap-5">
-            <a href="#features" className="hidden px-2 py-1 text-sub hover:text-ink sm:inline">Features</a>
-            <a href="#roadmap" className="hidden px-2 py-1 text-sub hover:text-ink sm:inline">Roadmap</a>
-            <ExternalLink href={LINKS.github} className="hidden px-2 py-1 text-sub hover:text-ink sm:inline">GitHub</ExternalLink>
-            <Link to="/login" className="px-2 py-1 text-sub hover:text-ink">Log in</Link>
-            <Link to="/signup" className="rounded-lg bg-ink px-3.5 py-2 text-white hover:bg-ink/85">
-              Try it free
-            </Link>
-          </div>
-        </nav>
-      </header>
 
-      <main id="main">
-        <section className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-16 sm:px-6 md:grid-cols-2 md:py-24">
-          <div>
-            <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-line bg-white px-3 py-1 text-xs font-semibold text-sub">
-              <span className="h-2 w-2 rounded-full bg-amber" /> Being built in public · {done} of {MILESTONES.length} milestones done
-            </p>
-            <h1 className="text-4xl font-extrabold leading-tight tracking-tight sm:text-5xl">
-              Know your <span className="text-brand">regulars</span>.
-            </h1>
-            <p className="mt-5 max-w-lg text-lg leading-relaxed text-sub">
-              A simple CRM for small businesses: your customers, your deals and your follow-ups in one place. No 200-page manual.
-            </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <ExternalLink href={LINKS.youtube} className="inline-flex items-center gap-2 rounded-lg bg-brand px-5 py-3 font-semibold text-white hover:bg-brand-dark">
-                <Youtube size={18} /> Watch it being built
-              </ExternalLink>
-              <ExternalLink href={LINKS.github} className="inline-flex items-center gap-2 rounded-lg border border-line bg-white px-5 py-3 font-semibold hover:border-ink/30">
-                <Github /> See the code
-              </ExternalLink>
+      <div className="surface-grid">
+        <header>
+          <nav className="mx-auto flex max-w-6xl items-center justify-between px-4 py-5 sm:px-6" aria-label="Main">
+            <a href="/" className="flex items-center gap-2.5 font-bold" aria-label="Regulars home">
+              <Logo size={34} />
+              <span className="text-lg">Regulars</span>
+              <span className="hidden font-mono text-[11px] font-semibold text-white/45 sm:inline">BY TYCJ</span>
+            </a>
+            <div className="flex items-center gap-1 text-sm font-semibold sm:gap-2">
+              <a href="#features" className="hidden rounded-lg px-3 py-2 text-white/70 hover:text-white md:inline">Features</a>
+              <a href="#roadmap" className="hidden rounded-lg px-3 py-2 text-white/70 hover:text-white md:inline">Roadmap</a>
+              <ExternalLink href={LINKS.github} className="hidden rounded-lg px-3 py-2 text-white/70 hover:text-white md:inline">GitHub</ExternalLink>
+              <Link to="/login" className="rounded-lg px-3 py-2 text-white/80 hover:text-white">Log in</Link>
+              <Link to="/signup" className="rounded-xl bg-brand px-4 py-2.5 font-bold text-white hover:bg-brand-dark">Try it free</Link>
             </div>
-          </div>
-          <PipelinePreview />
-        </section>
+          </nav>
+        </header>
 
-        <section id="features" className="border-y border-line bg-white py-16 md:py-20">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <h2 className="text-3xl font-bold tracking-tight">What it will do</h2>
-            <p className="mt-3 max-w-2xl text-sub">The core of a big-company CRM, without the complexity. Each feature ships in its own milestone.</p>
-            <ul className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {FEATURES.map(({ icon: Icon, title, text, when }) => (
-                <li key={title} className="rounded-2xl border border-line bg-cream/60 p-6">
-                  <div className="flex items-center justify-between">
-                    <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-brand text-white">
-                      <Icon size={22} aria-hidden="true" />
-                    </span>
-                    <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-sub">{when}</span>
-                  </div>
-                  <h3 className="mt-4 text-lg font-semibold">{title}</h3>
-                  <p className="mt-1.5 leading-relaxed text-sub">{text}</p>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
+        <main id="main">
+          <section className="mx-auto grid max-w-6xl items-center gap-12 px-4 pb-20 pt-10 sm:px-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:pb-28 md:pt-16">
+            <div>
+              <p className="eyebrow text-amber">&gt;_ CRM for small businesses</p>
+              <h1 className="mt-5 text-5xl font-extrabold leading-[1.05] tracking-tight sm:text-6xl">
+                Know your <span className="text-amber">regulars</span>.
+              </h1>
+              <p className="mt-6 max-w-lg text-lg leading-relaxed text-white/75">
+                A simple CRM for small businesses: your customers, your deals and your follow-ups in one place. No 200-page manual.
+              </p>
+              <div className="mt-9 flex flex-wrap gap-3">
+                <Link to="/signup" className={`${BTN} bg-brand text-white hover:bg-brand-dark focus-visible:ring-brand/40`}>
+                  Try it free <ArrowRight size={18} aria-hidden="true" />
+                </Link>
+                <ExternalLink href={LINKS.youtube} className={`${BTN} border-2 border-white/20 text-white hover:border-white/50 focus-visible:ring-white/30`}>
+                  <Youtube size={18} /> Watch it being built
+                </ExternalLink>
+              </div>
+              <div className="mt-10 max-w-sm">
+                <p className="font-mono text-xs font-semibold text-white/60">
+                  BUILT IN PUBLIC · <span className="text-white">{done} of {MILESTONES.length} milestones done</span>
+                </p>
+                <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+                  <div className="h-full rounded-full bg-amber" style={{ width: `${pct}%` }} />
+                </div>
+              </div>
+            </div>
+            <PipelinePreview />
+          </section>
+        </main>
+      </div>
 
-        <section id="roadmap" className="mx-auto max-w-6xl px-4 py-16 sm:px-6 md:py-20">
-          <h2 className="text-3xl font-bold tracking-tight">Roadmap</h2>
-          <p className="mt-3 max-w-2xl text-sub">One milestone at a time. Each one ships, gets tested, and becomes an episode on the channel.</p>
-          <ol className="mt-10 grid gap-3 md:grid-cols-2" aria-label="Milestones">
+      <section id="features" className="py-20 md:py-28">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <SectionTitle eyebrow="// What it will do" title="The useful part of a big CRM">
+            Everything a small team needs to keep track of customers, and nothing it doesn’t. Each feature ships in its own milestone.
+          </SectionTitle>
+          <ul className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {FEATURES.map(({ icon: Icon, title, text, when }) => (
+              <li key={title} className="card p-7 transition-[transform,box-shadow] duration-200 hover:-translate-y-[3px] hover:shadow-card-hover motion-reduce:hover:translate-y-0">
+                <div className="flex items-start justify-between">
+                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-[14px] bg-brand-tint text-brand">
+                    <Icon size={24} strokeWidth={2.25} aria-hidden="true" />
+                  </span>
+                  <span className="rounded-lg bg-soft px-2 py-1 font-mono text-[11px] font-semibold text-sub">{when}</span>
+                </div>
+                <h3 className="mt-5 text-lg font-bold">{title}</h3>
+                <p className="mt-2 text-[15px] leading-relaxed text-sub">{text}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <section id="roadmap" className="border-y-2 border-line bg-soft py-20 md:py-28">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <SectionTitle eyebrow="// Roadmap" title="One milestone at a time">
+            Each one ships, gets tested, and becomes an episode on the TYCJ channel.
+          </SectionTitle>
+          <ol className="mt-12 grid gap-3 md:grid-cols-2" aria-label="Milestones">
             {MILESTONES.map((m) => (
-              <li key={m.id} className="flex gap-4 rounded-xl border border-line bg-white p-4">
+              <li key={m.id} className={`flex items-start gap-4 rounded-2xl border-2 bg-white p-5 ${m.status === 'now' ? 'border-amber' : 'border-line'}`}>
                 <span
-                  className={`flex h-9 w-12 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${
-                    m.status === 'done' ? 'bg-won text-white' : m.status === 'now' ? 'bg-amber text-ink' : 'bg-cream text-sub'
+                  className={`flex h-10 w-12 shrink-0 items-center justify-center rounded-xl font-mono text-xs font-semibold ${
+                    m.status === 'done' ? 'bg-won text-white' : m.status === 'now' ? 'bg-amber text-ink' : 'bg-soft text-sub'
                   }`}
                 >
-                  {m.status === 'done' ? <Check size={16} aria-label="Done" /> : m.id}
+                  {m.status === 'done' ? <Check size={18} strokeWidth={3} aria-label="Done" /> : m.id}
                 </span>
-                <div>
-                  <p className="font-semibold">
+                <div className="min-w-0">
+                  <p className="flex flex-wrap items-center gap-x-2 font-bold">
                     <span className="sr-only">{m.id}: </span>
                     {m.title}
+                    {m.status === 'now' && <span className="font-mono text-[11px] font-semibold text-amber-dark">· UP NEXT</span>}
                   </p>
-                  <p className="mt-0.5 text-sm leading-relaxed text-sub">{m.summary}</p>
+                  <p className="mt-1 text-sm leading-relaxed text-sub">{m.summary}</p>
                 </div>
               </li>
             ))}
           </ol>
-        </section>
+        </div>
+      </section>
 
-        <section className="bg-ink py-16 text-white md:py-20">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <h2 className="text-3xl font-bold tracking-tight">Built in public, with AI</h2>
-            <p className="mt-3 max-w-2xl text-white/75">
-              Regulars is being built from an empty folder to a real product, with AI as the pair programmer. Every step is explained simply on the TYCJ channel.
-            </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <ExternalLink href={LINKS.youtube} className="inline-flex items-center gap-2 rounded-lg bg-white px-5 py-3 font-semibold text-ink hover:bg-white/90">
-                <Youtube /> YouTube
-              </ExternalLink>
-              <ExternalLink href={LINKS.site} className="inline-flex items-center gap-2 rounded-lg border border-white/25 px-5 py-3 font-semibold hover:border-white/60">
-                <Globe size={18} aria-hidden="true" /> tycj.dev
-              </ExternalLink>
-              <ExternalLink href={LINKS.github} className="inline-flex items-center gap-2 rounded-lg border border-white/25 px-5 py-3 font-semibold hover:border-white/60">
-                <Github /> GitHub
-              </ExternalLink>
-            </div>
+      <section className="px-4 py-20 sm:px-6 md:py-28">
+        <div className="surface-grid mx-auto max-w-6xl overflow-hidden rounded-[28px] px-6 py-14 sm:px-12 md:py-16">
+          <p className="eyebrow text-amber">&gt;_ Built in public, with AI</p>
+          <h2 className="mt-4 max-w-2xl text-3xl font-extrabold tracking-tight sm:text-4xl">From an empty folder to a real product.</h2>
+          <p className="mt-5 max-w-2xl text-[15px] leading-relaxed text-white/75 sm:text-base">
+            AI is the pair programmer. Every step is explained simply on the TYCJ channel, and all the code is open.
+          </p>
+          <div className="mt-9 flex flex-wrap gap-3">
+            <ExternalLink href={LINKS.youtube} className={`${BTN} bg-white text-ink hover:bg-white/90 focus-visible:ring-white/30`}>
+              <Youtube size={18} /> YouTube
+            </ExternalLink>
+            <ExternalLink href={LINKS.site} className={`${BTN} border-2 border-white/20 text-white hover:border-white/50 focus-visible:ring-white/30`}>
+              <Globe size={18} aria-hidden="true" /> tycj.dev
+            </ExternalLink>
+            <ExternalLink href={LINKS.github} className={`${BTN} border-2 border-white/20 text-white hover:border-white/50 focus-visible:ring-white/30`}>
+              <Github /> GitHub
+            </ExternalLink>
           </div>
-        </section>
-      </main>
+        </div>
+      </section>
 
-      <footer className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-8 text-sm text-sub sm:flex-row sm:justify-between sm:px-6">
-        <span>© 2026 TYCJ · Regulars</span>
-        <a href={`mailto:${LINKS.email}`} className="hover:text-ink">{LINKS.email}</a>
+      <footer className="border-t-2 border-line">
+        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-8 text-sm text-sub sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <span className="flex items-center gap-2.5"><Logo size={22} /><span className="font-semibold text-ink">Regulars</span><span className="font-mono text-xs text-mute">© 2026 TYCJ</span></span>
+          <a href={`mailto:${LINKS.email}`} className="font-semibold hover:text-brand">{LINKS.email}</a>
+        </div>
       </footer>
     </>
   )

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
-import { Check, Copy, UserMinus } from 'lucide-react'
+import { Check, Copy, Mail, UserMinus, UserPlus } from 'lucide-react'
 import { cancelInvite, createInvite, inviteLink, listInvites, removeMember } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { ROLE_LABEL, canManageTeam, type Invite, type Role } from '../../lib/types'
-import { Alert, Button, SelectField, TextField, messageOf } from '../../components/ui'
+import { Alert, Avatar, Button, Chip, PageHeader, SelectField, TextField, messageOf } from '../../components/ui'
 import { useWorkspace } from './WorkspaceLayout'
 
 const INVITABLE: Role[] = ['member', 'admin', 'viewer']
@@ -18,7 +18,7 @@ const ROLE_HELP: Record<Role, string> = {
 function CopyLinkButton({ token }: { token: string }) {
   const [copied, setCopied] = useState(false)
   return (
-    <Button variant="secondary" type="button" onClick={async () => {
+    <Button size="sm" variant="secondary" type="button" onClick={async () => {
       try {
         await navigator.clipboard.writeText(inviteLink(token))
         setCopied(true)
@@ -81,54 +81,57 @@ export default function Team() {
   const emailLooksValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">Team</h1>
-        <p className="mt-2 text-sub">People in {workspace.name}. They see this workspace and nothing from anyone else’s.</p>
-      </div>
+    <div className="space-y-10">
+      <PageHeader eyebrow="// People" title="Team"
+        subtitle={<>People in <span className="font-semibold text-ink">{workspace.name}</span>. They see this workspace and nothing from anyone else’s.</>} />
 
       {error && <Alert>{error}</Alert>}
 
       {manager && (
-        <section aria-labelledby="invite-h" className="rounded-2xl border border-line bg-white p-5 sm:p-6">
-          <h2 id="invite-h" className="text-lg font-semibold">Invite someone</h2>
-          <p className="mt-1 text-sm text-sub">You’ll get a link to send them. It works once, for that email address, for 7 days.</p>
-          <form onSubmit={onInvite} className="mt-4 grid gap-4 sm:grid-cols-[1fr_12rem_auto] sm:items-end">
+        <section aria-labelledby="invite-h" className="card p-6 sm:p-8">
+          <div className="flex items-start gap-4">
+            <span className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-brand-tint text-brand sm:inline-flex"><UserPlus size={24} aria-hidden="true" /></span>
+            <div>
+              <h2 id="invite-h" className="text-xl font-bold">Invite someone</h2>
+              <p className="mt-1 text-sm leading-relaxed text-sub">You’ll get a link to send them. It works once, for that email address, for 7 days.</p>
+            </div>
+          </div>
+          <form onSubmit={onInvite} className="mt-6 grid gap-4 sm:grid-cols-[1fr_12rem_auto] sm:items-end">
             <TextField label="Their email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="ana@cornercafe.com" />
             <SelectField label="Role" value={role} onChange={(e) => setRole(e.target.value as Role)}>
               {INVITABLE.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
             </SelectField>
             <Button type="submit" disabled={busy || !emailLooksValid}>{busy ? 'Creating…' : 'Create invite'}</Button>
           </form>
-          <p className="mt-2 text-xs text-sub">{ROLE_LABEL[role]}: {ROLE_HELP[role]}</p>
+          <p className="mt-3 text-xs text-sub"><span className="font-mono font-semibold uppercase text-ink">{ROLE_LABEL[role]}</span> · {ROLE_HELP[role]}</p>
           {justInvited && (
-            <div className="mt-4">
+            <div className="mt-5 space-y-3">
               <Alert tone="success">
                 Invite ready for <strong>{justInvited.email}</strong>. Copy the link and send it to them (email invites are coming soon).
               </Alert>
-              <div className="mt-2"><CopyLinkButton token={justInvited.token} /></div>
+              <CopyLinkButton token={justInvited.token} />
             </div>
           )}
         </section>
       )}
 
       <section aria-labelledby="members-h">
-        <h2 id="members-h" className="text-lg font-semibold">Members ({members.length})</h2>
-        <ul className="mt-3 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-white">
+        <h2 id="members-h" className="flex items-center gap-2.5 text-lg font-bold">
+          Members <span className="rounded-lg bg-white px-2 py-0.5 font-mono text-xs font-semibold text-sub ring-2 ring-line">{members.length}</span>
+        </h2>
+        <ul className="card mt-4 divide-y-2 divide-line overflow-hidden">
           {members.map((m) => {
             const isMe = m.user_id === user?.id
             const canRemove = m.role !== 'owner' && (isMe || manager)
             return (
-              <li key={m.user_id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand/10 text-sm font-bold text-brand-dark" aria-hidden="true">
-                  {m.email.slice(0, 1).toUpperCase()}
-                </span>
+              <li key={m.user_id} className="flex flex-wrap items-center gap-4 px-5 py-4">
+                <Avatar email={m.email} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">{m.email}{isMe && <span className="text-sub"> (you)</span>}</p>
-                  <p className="text-xs text-sub">{ROLE_LABEL[m.role]}</p>
+                  <p className="truncate font-semibold">{m.email}{isMe && <span className="font-medium text-mute"> (you)</span>}</p>
+                  <p className="mt-0.5"><Chip tone={m.role === 'owner' ? 'amber' : m.role === 'viewer' ? 'gray' : 'brand'}>{ROLE_LABEL[m.role]}</Chip></p>
                 </div>
                 {canRemove && (
-                  <Button variant={isMe ? 'secondary' : 'danger'} onClick={() => run(async () => {
+                  <Button size="sm" variant={isMe ? 'secondary' : 'danger'} onClick={() => run(async () => {
                     const question = isMe ? `Leave ${workspace.name}? You’ll lose access until someone invites you again.` : `Remove ${m.email} from ${workspace.name}?`
                     if (!window.confirm(question)) return
                     await removeMember(workspace.id, m.user_id)
@@ -146,18 +149,23 @@ export default function Team() {
 
       {manager && invites.length > 0 && (
         <section aria-labelledby="pending-h">
-          <h2 id="pending-h" className="text-lg font-semibold">Pending invites ({invites.length})</h2>
-          <ul className="mt-3 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-white">
+          <h2 id="pending-h" className="flex items-center gap-2.5 text-lg font-bold">
+            Pending invites <span className="rounded-lg bg-white px-2 py-0.5 font-mono text-xs font-semibold text-sub ring-2 ring-line">{invites.length}</span>
+          </h2>
+          <ul className="card mt-4 divide-y-2 divide-line overflow-hidden">
             {invites.map((inv) => {
               const expired = new Date(inv.expires_at) < new Date()
               return (
-                <li key={inv.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                <li key={inv.id} className="flex flex-wrap items-center gap-4 px-5 py-4">
+                  <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-dashed border-ink/20 text-mute" aria-hidden="true"><Mail size={18} /></span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{inv.email}</p>
-                    <p className="text-xs text-sub">{ROLE_LABEL[inv.role]} · {expired ? 'Expired' : `Expires ${new Date(inv.expires_at).toLocaleDateString()}`}</p>
+                    <p className="truncate font-semibold">{inv.email}</p>
+                    <p className="mt-0.5 font-mono text-xs font-semibold text-mute">
+                      {ROLE_LABEL[inv.role].toUpperCase()} · {expired ? <span className="text-red-700">EXPIRED</span> : `EXPIRES ${new Date(inv.expires_at).toLocaleDateString()}`}
+                    </p>
                   </div>
                   {!expired && <CopyLinkButton token={inv.token} />}
-                  <Button variant="ghost" onClick={() => run(async () => { await cancelInvite(inv.id); await loadInvites() })}>Cancel invite</Button>
+                  <Button size="sm" variant="ghost" onClick={() => run(async () => { await cancelInvite(inv.id); await loadInvites() })}>Cancel invite</Button>
                 </li>
               )
             })}

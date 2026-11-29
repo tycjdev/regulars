@@ -6,7 +6,7 @@ import { signOut, useAuth } from '../../lib/auth'
 import type { Member, Role, Workspace } from '../../lib/types'
 import { ROLE_LABEL } from '../../lib/types'
 import { Logo } from '../../components/Logo'
-import { Alert, AuthShell, Spinner, messageOf } from '../../components/ui'
+import { Alert, AuthShell, Avatar, Spinner, messageOf } from '../../components/ui'
 import { rememberWorkspace } from './lastWorkspace'
 
 export interface WorkspaceContext {
@@ -62,32 +62,39 @@ export default function WorkspaceLayout() {
   }
 
   const tab = ({ isActive }: { isActive: boolean }) =>
-    `inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium ${isActive ? 'bg-ink/5 text-ink' : 'text-sub hover:text-ink'}`
+    `relative inline-flex items-center gap-2 px-1 py-3.5 text-sm font-semibold transition-colors after:absolute after:inset-x-0 after:-bottom-px after:h-[3px] after:rounded-full after:content-[''] ${
+      isActive ? 'text-white after:bg-amber' : 'text-white/60 after:bg-transparent hover:text-white'
+    }`
 
   return (
-    <div className="min-h-screen">
-      <header className="border-b border-line bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3 sm:px-6">
-          <Link to="/app" className="flex items-center gap-2 font-bold" aria-label="Regulars app home"><Logo size={28} /></Link>
+    <div className="min-h-screen bg-soft">
+      <header className="bg-ink text-white">
+        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 pt-3 sm:px-6">
+          <Link to="/app" className="shrink-0" aria-label="Regulars app home"><Logo size={32} /></Link>
+          <span className="text-white/25" aria-hidden="true">/</span>
           <label className="sr-only" htmlFor="ws-switch">Workspace</label>
           <select id="ws-switch" value={workspace.id} onChange={(e) => (e.target.value === '__new' ? navigate('/app/new') : navigate(`/app/w/${e.target.value}`))}
-            className="max-w-[14rem] truncate rounded-lg border border-line bg-white px-2.5 py-1.5 text-sm font-semibold">
+            className="min-w-0 max-w-[16rem] cursor-pointer appearance-none truncate rounded-lg border-2 border-white/10 bg-ink-2 bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2210%22 height=%227%22><path d=%22M1 1l4 4 4-4%22 fill=%22none%22 stroke=%22%23ffffff99%22 stroke-width=%222%22/></svg>')] bg-[length:10px] bg-[right_10px_center] bg-no-repeat py-1.5 pl-3 pr-8 text-sm font-bold text-white outline-none hover:border-white/25 focus:border-brand">
             {workspaces.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
             <option value="__new">+ New workspace…</option>
           </select>
-          <nav aria-label="Workspace" className="flex items-center gap-1">
-            <NavLink end to={`/app/w/${workspace.id}`} className={tab}><Home size={16} aria-hidden="true" />Home</NavLink>
-            <NavLink to={`/app/w/${workspace.id}/team`} className={tab}><Users size={16} aria-hidden="true" />Team</NavLink>
-          </nav>
           <div className="ml-auto flex items-center gap-3 text-sm">
-            <span className="hidden text-sub sm:inline">{user?.email} · {ROLE_LABEL[myRole]}</span>
-            <button onClick={() => void signOut()} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sub hover:bg-ink/5 hover:text-ink">
-              <LogOut size={16} aria-hidden="true" />Log out
+            <span className="hidden items-center gap-2.5 md:flex">
+              <Avatar email={user?.email ?? '?'} size={30} />
+              <span className="max-w-[14rem] truncate text-white/80">{user?.email}</span>
+              <span className="rounded-md bg-white/10 px-2 py-0.5 font-mono text-[11px] font-semibold uppercase text-amber">{ROLE_LABEL[myRole]}</span>
+            </span>
+            <button onClick={() => void signOut()} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-semibold text-white/70 hover:bg-white/10 hover:text-white">
+              <LogOut size={16} aria-hidden="true" /><span className="hidden sm:inline">Log out</span><span className="sr-only sm:hidden">Log out</span>
             </button>
           </div>
         </div>
+        <nav aria-label="Workspace" className="mx-auto mt-1 flex max-w-6xl items-center gap-6 px-4 sm:px-6">
+          <NavLink end to={`/app/w/${workspace.id}`} className={tab}><Home size={16} aria-hidden="true" />Home</NavLink>
+          <NavLink to={`/app/w/${workspace.id}/team`} className={tab}><Users size={16} aria-hidden="true" />Team</NavLink>
+        </nav>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 md:py-14">
         <Outlet context={{ workspace, workspaces, myRole, members, reload } satisfies WorkspaceContext} />
       </main>
     </div>
