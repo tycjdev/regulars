@@ -1,11 +1,15 @@
 import type { RouteObject } from 'react-router'
 import Landing from './pages/Landing'
 import NotFound from './pages/NotFound'
+import AppError from './pages/AppError'
 
 /** Load a page's code only when someone opens it, so the landing page stays small and fast. */
 const page = (load: () => Promise<{ default: React.ComponentType }>) => async () => ({ Component: (await load()).default })
 
-export const routes: RouteObject[] = [
+export const routes: RouteObject[] = [{
+  // Any page that fails to load shows a friendly screen instead of the developer error.
+  errorElement: <AppError />,
+  children: [
   { path: '/', element: <Landing /> },
   {
     lazy: page(() => import('./pages/AuthRoot')),
@@ -48,4 +52,4 @@ export const routes: RouteObject[] = [
     ],
   },
   { path: '*', element: <NotFound /> },
-]
+]}]
