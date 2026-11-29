@@ -1,21 +1,24 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { ArrowRight, ChartColumn, Contact, ListChecks, SquareKanban, Users } from 'lucide-react'
+import { ArrowRight, Contact, ListChecks, SquareKanban, Users } from 'lucide-react'
 import { useWorkspace } from './WorkspaceLayout'
-import { listTasks } from '../../lib/api'
+import { getReport, listTasks } from '../../lib/api'
+import type { Report } from '../../lib/types'
+import { Dashboard } from '../../components/Dashboard'
 import { useAuth } from '../../lib/auth'
 import { canManageTeam } from '../../lib/types'
 import { groupTasks, todayIn } from '../../lib/tasks'
 import { Avatar, PageHeader } from '../../components/ui'
 
-const SOON = [
-  { icon: ChartColumn, title: 'Reports and dashboard', text: 'Pipeline value, win rate, and how the business is doing, right here.', when: 'M8' },
-]
 
 export default function WorkspaceHome() {
   const { workspace, members, myRole } = useWorkspace()
   const { user } = useAuth()
   const [due, setDue] = useState<{ today: number; overdue: number } | null>(null)
+  const [report, setReport] = useState<Report | null>(null)
+  useEffect(() => {
+    getReport(workspace.id).then(setReport).catch(() => setReport(null))
+  }, [workspace.id])
   useEffect(() => {
     listTasks(workspace.id).then((all) => {
       const g = groupTasks(all.filter((t) => t.assignee_id === user?.id), todayIn(workspace.timezone))
@@ -29,6 +32,8 @@ export default function WorkspaceHome() {
         title={workspace.name}
         subtitle={members.length === 1 ? 'Just you so far.' : `${members.length} people on this team.`}
       />
+
+      {report && <div className="mb-10"><Dashboard report={report} currency={workspace.currency} /></div>}
 
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
         <Link to={`/app/w/${workspace.id}/tasks`}
@@ -81,16 +86,6 @@ export default function WorkspaceHome() {
           </div>
         </Link>
 
-        {SOON.map(({ icon: Icon, title, text, when }) => (
-          <div key={title} className="flex flex-col rounded-[20px] border-2 border-dashed border-ink/15 p-7">
-            <div className="flex items-start justify-between">
-              <span className="inline-flex h-12 w-12 items-center justify-center rounded-[14px] bg-white text-mute"><Icon size={24} aria-hidden="true" /></span>
-              <span className="rounded-lg bg-amber/20 px-2 py-1 font-mono text-[11px] font-semibold text-amber-dark">SOON · {when}</span>
-            </div>
-            <h2 className="mt-5 text-lg font-bold text-ink/80">{title}</h2>
-            <p className="mt-2 text-[15px] leading-relaxed text-mute">{text}</p>
-          </div>
-        ))}
       </div>
     </div>
   )

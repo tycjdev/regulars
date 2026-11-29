@@ -168,3 +168,10 @@ export interface Billing { plan: PlanId; subscription: Subscription | null }
 
 export interface Plan { id: PlanId; name: string; contacts: number; companies: number; deals: number; tasks: number; activities: number; fields: number; invites: number; owned_workspaces: number }
 export interface Usage { contacts: number; companies: number; deals: number }
+
+/* M8: reports */
+export interface Report {
+  open_value: number; open_count: number; won_value: number; won_count: number; lost_count: number; contacts: number
+  by_stage: { name: string; kind: 'open' | 'won' | 'lost'; count: number; value: number }[]
+  contacts_by_week: { week: string; count: number }[]
+}

@@ -9,7 +9,7 @@ const ENTITY: Record<string, string> = { contact: 'contact', company: 'company',
 const VERB: Record<AuditEntry['action'], string> = { create: 'added', update: 'changed', delete: 'deleted', import: 'imported' }
 const FILTERS = [['all', 'Everything'], ['contact', 'Contacts'], ['company', 'Companies'], ['deal', 'Deals'], ['task', 'Tasks'], ['member', 'Team']] as const
 const FIELD_LABEL: Record<string, string> = { organization_id: 'company', contact_id: 'contact', due_on: 'due date', done_at: 'finished', expected_close: 'expected close', daily_digest: 'morning email', assignee_id: 'assigned to' }
-const HIDE = new Set(['stage_id', 'custom', 'organization_id', 'contact_id', 'deal_id', 'assignee_id'])
+const HIDE = new Set(['closed_at', 'stage_id', 'custom', 'organization_id', 'contact_id', 'deal_id', 'assignee_id'])
 
 const show = (v: unknown): string => {
   if (v === null || v === undefined || v === '') return 'empty'

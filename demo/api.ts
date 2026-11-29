@@ -272,3 +272,27 @@ export async function getUsage(wsId: string) {
   const db = load()
   return wait({ contacts: db.contacts.filter((c) => c.workspace_id === wsId).length, companies: db.orgs.filter((o) => o.workspace_id === wsId).length, deals: db.deals.filter((d) => d.workspace_id === wsId).length })
 }
+
+/* M8: the report, computed from the demo data the same way the database does. */
+export async function getReport(wsId: string): Promise<import('../src/lib/types').Report> {
+  const db = load()
+  const stages = db.stages.filter((s) => s.workspace_id === wsId).sort((a, b) => a.position - b.position)
+  const deals = db.deals.filter((d) => d.workspace_id === wsId)
+  const kindOf = (id: string) => stages.find((s) => s.id === id)?.kind ?? 'open'
+  const sum = (xs: typeof deals) => xs.reduce((n, d) => n + (d.value ?? 0), 0)
+  const monday = (d: Date) => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x }
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  const thisWeek = monday(new Date())
+  const demoWeeks = [3, 5, 2, 6, 4, 8, 5]  // sample history for the filmed demo; this week uses the real count
+  const contacts = db.contacts.filter((c) => c.workspace_id === wsId)
+  const won = deals.filter((d) => kindOf(d.stage_id) === 'won'); const lost = deals.filter((d) => kindOf(d.stage_id) === 'lost')
+  return wait({
+    open_value: sum(deals.filter((d) => kindOf(d.stage_id) === 'open')), open_count: deals.filter((d) => kindOf(d.stage_id) === 'open').length,
+    won_value: sum(won), won_count: won.length, lost_count: lost.length, contacts: contacts.length,
+    by_stage: stages.map((s) => ({ name: s.name, kind: s.kind, count: deals.filter((d) => d.stage_id === s.id).length, value: sum(deals.filter((d) => d.stage_id === s.id)) })),
+    contacts_by_week: Array.from({ length: 8 }, (_, k) => {
+      const wk = new Date(thisWeek); wk.setDate(wk.getDate() - 7 * (7 - k))
+      return { week: iso(wk), count: k === 7 ? Math.max(1, Math.min(contacts.length, 4)) : demoWeeks[k] }
+    }),
+  })
+}

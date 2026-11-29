@@ -4,7 +4,7 @@
  */
 import { supabase } from './supabase'
 import { browserTimezone } from './format'
-import type { Billing, Plan, PlanId, Subscription, Usage, Activity, ActivityKind, AuditEntry, Contact, ContactInput, Task, TaskInput, CustomField, Deal, DealInput, FieldKind, Stage, Invite, InviteInfo, Member, Organization, OrganizationInput, Role, Workspace } from './types'
+import type { Billing, Plan, PlanId, Report, Subscription, Usage, Activity, ActivityKind, AuditEntry, Contact, ContactInput, Task, TaskInput, CustomField, Deal, DealInput, FieldKind, Stage, Invite, InviteInfo, Member, Organization, OrganizationInput, Role, Workspace } from './types'
 
 /** Turn Supabase errors into plain messages people can act on. */
 function fail(error: { message: string } | null): never {
@@ -359,4 +359,15 @@ export async function getUsage(workspaceId: string): Promise<Usage> {
   }
   const [contacts, companies, deals] = await Promise.all([count('contacts'), count('organizations'), count('deals')])
   return { contacts, companies, deals }
+}
+
+/* ------------------------------------------------------------------ M8: reports */
+
+export async function getReport(workspaceId: string): Promise<Report> {
+  const { data, error } = await supabase.rpc('workspace_report', { ws: workspaceId })
+  if (error) fail(error)
+  const r = data as Report
+  // Postgres sends sums as numeric; make sure the charts get plain numbers.
+  return { ...r, open_value: Number(r.open_value), won_value: Number(r.won_value),
+    by_stage: r.by_stage.map((s) => ({ ...s, value: Number(s.value), count: Number(s.count) })) }
 }

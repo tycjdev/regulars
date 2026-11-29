@@ -20,8 +20,8 @@ Every milestone is explained simply on the [TYCJ YouTube channel](https://www.yo
 | M5 | Search (Ctrl+K), CSV import and export | ✅ Done |
 | M6 | Roles, audit log & security pass (OWASP, rate limits, bot check) | ✅ Done |
 | M7 | Billing (Free and Pro, $9 per user, Paddle) | ✅ Done |
-| M8 | Reports & dashboard | ⏳ Next |
-| M9 | AI helpers | |
+| M8 | Reports & dashboard (pipeline, wins, win rate, deals by stage, new contacts) | ✅ Done |
+| M9 | AI helpers | ⏳ Next |
 | M10 | Polish & launch | |
 
 ▶ Episode 1 (M0–M3): https://youtu.be/BDO4pfKwZxk
