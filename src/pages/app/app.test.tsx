@@ -28,8 +28,8 @@ import NewWorkspace from './NewWorkspace'
 import AcceptInvite from '../AcceptInvite'
 
 const MAYA = { id: 'u-maya', email: 'maya@cornercafe.test' }
-const CAFE: Workspace = { id: 'ws-cafe', name: 'The Corner Café', created_by: MAYA.id, created_at: '2026-11-29', currency: 'USD' }
-const member = (user_id: string, email: string, role: Member['role']): Member => ({ workspace_id: CAFE.id, user_id, email, role, created_at: '2026-11-29' })
+const CAFE: Workspace = { id: 'ws-cafe', name: 'The Corner Café', created_by: MAYA.id, created_at: '2026-11-29', currency: 'USD', timezone: 'UTC' }
+const member = (user_id: string, email: string, role: Member['role']): Member => ({ workspace_id: CAFE.id, user_id, email, role, created_at: '2026-11-29', daily_digest: true })
 
 function Where() {
   const l = useLocation()

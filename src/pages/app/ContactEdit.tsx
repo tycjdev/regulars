@@ -6,6 +6,7 @@ import { useAuth } from '../../lib/auth'
 import { canEdit, type Contact, type ContactInput, type CustomField, type Organization } from '../../lib/types'
 import { Alert, Button, EmptyState, SelectField, Spinner, TagInput, TextArea, TextField, messageOf } from '../../components/ui'
 import { useWorkspace } from './WorkspaceLayout'
+import { ContactTimeline } from '../../components/ContactTimeline'
 import { shortDate } from '../../lib/format'
 
 const EMPTY: ContactInput = { name: '', email: null, phone: null, title: null, organization_id: null, notes: null, tags: [], custom: {} }
@@ -14,7 +15,7 @@ const NEW_ORG = '__new'
 export default function ContactEdit() {
   const { contactId } = useParams()
   const isNew = !contactId
-  const { workspace, myRole } = useWorkspace()
+  const { workspace, myRole, members } = useWorkspace()
   const { user } = useAuth()
   const navigate = useNavigate()
   const [params] = useSearchParams()
@@ -162,6 +163,11 @@ export default function ContactEdit() {
           </div>
         )}
       </form>
+
+      {contact && user && (
+        <ContactTimeline workspaceId={workspace.id} timezone={workspace.timezone} contactId={contact.id} contactName={contact.name}
+          userId={user.id} myRole={myRole} members={members} base={base} />
+      )}
     </div>
   )
 }

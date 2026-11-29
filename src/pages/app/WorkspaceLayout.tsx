@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Link, NavLink, Outlet, useNavigate, useOutletContext, useParams } from 'react-router'
-import { Building2, Contact, Home, LogOut, Settings, SquareKanban, Users } from 'lucide-react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext, useParams } from 'react-router'
+import { Building2, Contact, Home, ListChecks, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Settings, SquareKanban, Users, X, type LucideIcon } from 'lucide-react'
 import { listMembers, listWorkspaces } from '../../lib/api'
 import { signOut, useAuth } from '../../lib/auth'
 import type { Member, Role, Workspace } from '../../lib/types'
@@ -61,45 +61,119 @@ export default function WorkspaceLayout() {
     )
   }
 
-  const tab = ({ isActive }: { isActive: boolean }) =>
-    `relative inline-flex shrink-0 items-center gap-2 px-1 py-3.5 text-sm font-semibold transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:rounded-full after:content-[''] ${
-      isActive ? 'text-white after:bg-amber' : 'text-white/60 after:bg-transparent hover:text-white'
-    }`
+  const ctx = { workspace, workspaces, myRole, members, reload } satisfies WorkspaceContext
+  return (
+    <Shell base={`/app/w/${workspace.id}`} workspace={workspace} workspaces={workspaces} myRole={myRole} email={user?.email ?? ''}
+      onSwitch={(v) => (v === '__new' ? navigate('/app/new') : navigate(`/app/w/${v}`))}>
+      <Outlet context={ctx} />
+    </Shell>
+  )
+}
+
+type NavItem = { to: string; label: string; icon: LucideIcon; end?: boolean }
+const NAV: NavItem[] = [
+  { to: '', label: 'Home', icon: Home, end: true },
+  { to: '/tasks', label: 'Tasks', icon: ListChecks },
+  { to: '/deals', label: 'Deals', icon: SquareKanban },
+  { to: '/contacts', label: 'Contacts', icon: Contact },
+  { to: '/companies', label: 'Companies', icon: Building2 },
+]
+const NAV2: NavItem[] = [
+  { to: '/team', label: 'Team', icon: Users },
+  { to: '/settings', label: 'Settings', icon: Settings },
+]
+const KEY = 'regulars-sidebar-collapsed'
+const readCollapsed = () => { try { return localStorage.getItem(KEY) === '1' } catch { return false } }
+
+const SELECT_ARROW = "bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2210%22 height=%227%22><path d=%22M1 1l4 4 4-4%22 fill=%22none%22 stroke=%22%23ffffff99%22 stroke-width=%222%22/></svg>')] bg-[length:10px] bg-[right_12px_center] bg-no-repeat"
+
+/** The app frame: a dark sidebar (collapsible to icons on desktop, a slide-out menu on phones) next to the page. */
+function Shell({ base, workspace, workspaces, myRole, email, onSwitch, children }:
+  { base: string; workspace: Workspace; workspaces: Workspace[]; myRole: Role; email: string; onSwitch: (v: string) => void; children: ReactNode }) {
+  const [mini, setMini] = useState(readCollapsed)
+  const [open, setOpen] = useState(false)
+  const { pathname } = useLocation()
+  const [lastPath, setLastPath] = useState(pathname)
+  if (pathname !== lastPath) { setLastPath(pathname); setOpen(false) } // close the phone menu after navigating
+
+  const toggle = () => setMini((m) => {
+    try { localStorage.setItem(KEY, m ? '0' : '1') } catch { /* private browsing: just don't remember */ }
+    return !m
+  })
+  const center = mini ? 'lg:justify-center lg:px-0' : ''
+
+  const item = ({ isActive }: { isActive: boolean }) =>
+    `relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-semibold transition-colors ${center} ${
+      isActive
+        ? "bg-white/10 text-white before:absolute before:-left-3 before:bottom-2 before:top-2 before:w-1 before:rounded-r-full before:bg-amber before:content-['']"
+        : 'text-white/60 hover:bg-white/5 hover:text-white'}`
+  const link = (n: NavItem) => (
+    <NavLink key={n.label} end={n.end} to={base + n.to} className={item} title={mini ? n.label : undefined}>
+      <n.icon size={20} aria-hidden="true" className="shrink-0" />
+      <span className={mini ? 'lg:sr-only' : ''}>{n.label}</span>
+    </NavLink>
+  )
 
   return (
-    <div className="min-h-screen bg-soft">
-      <header className="bg-ink text-white">
-        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 pt-3 sm:px-6">
-          <Link to="/app" className="shrink-0" aria-label="Regulars app home"><Logo size={32} /></Link>
-          <span className="text-white/25" aria-hidden="true">/</span>
-          <label className="sr-only" htmlFor="ws-switch">Workspace</label>
-          <select id="ws-switch" value={workspace.id} onChange={(e) => (e.target.value === '__new' ? navigate('/app/new') : navigate(`/app/w/${e.target.value}`))}
-            className="min-w-0 max-w-[16rem] cursor-pointer appearance-none truncate rounded-lg border-2 border-white/10 bg-ink-2 bg-[url('data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2210%22 height=%227%22><path d=%22M1 1l4 4 4-4%22 fill=%22none%22 stroke=%22%23ffffff99%22 stroke-width=%222%22/></svg>')] bg-[length:10px] bg-[right_10px_center] bg-no-repeat py-1.5 pl-3 pr-8 text-sm font-bold text-white outline-none hover:border-white/25 focus:border-brand">
+    <div className="min-h-screen bg-soft lg:flex">
+      <div className="sticky top-0 z-30 flex items-center gap-3 bg-ink px-4 py-3 text-white lg:hidden">
+        <button type="button" onClick={() => setOpen(true)} aria-label="Open menu" aria-expanded={open} aria-controls="sidebar"
+          className="rounded-lg p-1.5 text-white/80 hover:bg-white/10 hover:text-white"><Menu size={22} aria-hidden="true" /></button>
+        <Logo size={28} />
+        <span className="truncate font-bold">{workspace.name}</span>
+      </div>
+      {open && <div className="fixed inset-0 z-40 bg-ink/50 lg:hidden" onClick={() => setOpen(false)} aria-hidden="true" />}
+
+      <aside id="sidebar" className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col bg-ink text-white transition-transform duration-200 lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:translate-x-0 lg:transition-[width] ${
+        open ? 'translate-x-0' : '-translate-x-full'} ${mini ? 'lg:w-[84px]' : 'lg:w-64'}`}>
+        <div className={`flex items-center gap-3 px-5 pb-4 pt-5 ${center}`}>
+          <Link to="/app" className="shrink-0" aria-label="Regulars app home"><Logo size={34} /></Link>
+          <span className={`text-lg font-bold ${mini ? 'lg:hidden' : ''}`}>Regulars</span>
+          <button type="button" onClick={() => setOpen(false)} aria-label="Close menu"
+            className="ml-auto rounded-lg p-1.5 text-white/70 hover:bg-white/10 lg:hidden"><X size={20} aria-hidden="true" /></button>
+        </div>
+
+        <div className={`px-4 pb-4 ${mini ? 'lg:hidden' : ''}`}>
+          <label className="mb-1.5 block font-mono text-[10px] font-semibold uppercase tracking-[.14em] text-white/40" htmlFor="ws-switch">Workspace</label>
+          <select id="ws-switch" value={workspace.id} onChange={(e) => onSwitch(e.target.value)}
+            className={`w-full cursor-pointer appearance-none truncate rounded-xl border-2 border-white/10 bg-ink-2 py-2 pl-3 pr-8 text-sm font-bold text-white outline-none hover:border-white/25 focus:border-brand ${SELECT_ARROW}`}>
             {workspaces.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
             <option value="__new">+ New workspace…</option>
           </select>
-          <div className="ml-auto flex items-center gap-3 text-sm">
-            <span className="hidden items-center gap-2.5 md:flex">
-              <Avatar email={user?.email ?? '?'} size={30} />
-              <span className="max-w-[14rem] truncate text-white/80">{user?.email}</span>
-              <span className="rounded-md bg-white/10 px-2 py-0.5 font-mono text-[11px] font-semibold uppercase text-amber">{ROLE_LABEL[myRole]}</span>
-            </span>
-            <button onClick={() => void signOut()} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-semibold text-white/70 hover:bg-white/10 hover:text-white">
-              <LogOut size={16} aria-hidden="true" /><span className="hidden sm:inline">Log out</span><span className="sr-only sm:hidden">Log out</span>
-            </button>
-          </div>
         </div>
-        <nav aria-label="Workspace" className="mx-auto mt-1 flex max-w-6xl items-center gap-5 overflow-x-auto overflow-y-hidden [scrollbar-width:none] px-4 sm:gap-6 sm:px-6">
-          <NavLink end to={`/app/w/${workspace.id}`} className={tab}><Home size={16} aria-hidden="true" />Home</NavLink>
-          <NavLink to={`/app/w/${workspace.id}/deals`} className={tab}><SquareKanban size={16} aria-hidden="true" />Deals</NavLink>
-          <NavLink to={`/app/w/${workspace.id}/contacts`} className={tab}><Contact size={16} aria-hidden="true" />Contacts</NavLink>
-          <NavLink to={`/app/w/${workspace.id}/companies`} className={tab}><Building2 size={16} aria-hidden="true" />Companies</NavLink>
-          <NavLink to={`/app/w/${workspace.id}/team`} className={tab}><Users size={16} aria-hidden="true" />Team</NavLink>
-          <NavLink to={`/app/w/${workspace.id}/settings`} className={tab}><Settings size={16} aria-hidden="true" />Settings</NavLink>
+        {mini && (
+          <div className="hidden justify-center pb-4 lg:flex" title={workspace.name}>
+            <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-ink-2 font-bold text-amber ring-2 ring-white/10">{workspace.name.slice(0, 1).toUpperCase()}</span>
+          </div>
+        )}
+
+        <nav aria-label="Workspace" className="flex-1 space-y-1 overflow-y-auto px-3">
+          {NAV.map(link)}
+          <div className="mx-2 my-3 border-t border-white/10" />
+          {NAV2.map(link)}
         </nav>
-      </header>
-      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 md:py-14">
-        <Outlet context={{ workspace, workspaces, myRole, members, reload } satisfies WorkspaceContext} />
+
+        <div className="border-t border-white/10 p-3">
+          <div className={`flex items-center gap-3 px-2 py-2 ${center}`}>
+            <Avatar email={email || '?'} size={32} />
+            <span className={`min-w-0 flex-1 ${mini ? 'lg:hidden' : ''}`}>
+              <span className="block truncate text-sm text-white/85">{email}</span>
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-amber">{ROLE_LABEL[myRole]}</span>
+            </span>
+          </div>
+          <button type="button" onClick={() => void signOut()} title={mini ? 'Log out' : undefined}
+            className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold text-white/60 hover:bg-white/5 hover:text-white ${center}`}>
+            <LogOut size={18} aria-hidden="true" /><span className={mini ? 'lg:sr-only' : ''}>Log out</span>
+          </button>
+          <button type="button" onClick={toggle} aria-label={mini ? 'Expand sidebar' : 'Collapse sidebar'}
+            className={`mt-1 hidden w-full items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold text-white/40 hover:bg-white/5 hover:text-white lg:flex ${center}`}>
+            {mini ? <PanelLeftOpen size={18} aria-hidden="true" /> : <><PanelLeftClose size={18} aria-hidden="true" />Collapse</>}
+          </button>
+        </div>
+      </aside>
+
+      <main className="min-w-0 flex-1">
+        <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 md:py-14 lg:px-10">{children}</div>
       </main>
     </div>
   )

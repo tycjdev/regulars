@@ -13,6 +13,8 @@ const api = vi.hoisted(() => ({
   listOrganizations: vi.fn(),
   saveOrganization: vi.fn(),
   listFields: vi.fn(),
+  listActivities: vi.fn(),
+  listTasks: vi.fn(),
 }))
 const auth = vi.hoisted(() => ({ state: { user: null as null | { id: string; email: string }, loading: false, session: null } }))
 vi.mock('../../lib/api', () => api)
@@ -24,13 +26,13 @@ import ContactEdit from './ContactEdit'
 
 const MAYA = { id: 'u-maya', email: 'maya@cornercafe.test' }
 const VIC = { id: 'u-vic', email: 'vic@cornercafe.test' }
-const CAFE: Workspace = { id: 'ws-cafe', name: 'The Corner Café', created_by: MAYA.id, created_at: '2026-11-29', currency: 'USD' }
+const CAFE: Workspace = { id: 'ws-cafe', name: 'The Corner Café', created_by: MAYA.id, created_at: '2026-11-29', currency: 'USD', timezone: 'UTC' }
 const DENTAL: Organization = { id: 'org-1', workspace_id: CAFE.id, name: 'Northside Dental', website: null, phone: null, notes: null, tags: [], created_at: '2026-11-29', updated_at: '2026-11-29' }
 const contact = (id: string, name: string, extra: Partial<Contact> = {}): Contact => ({
   id, workspace_id: CAFE.id, name, email: null, phone: null, title: null, organization_id: null, notes: null, tags: [], custom: {},
   created_at: '2026-11-29', updated_at: '2026-11-29', ...extra,
 })
-const member = (u: { id: string; email: string }, role: Member['role']): Member => ({ workspace_id: CAFE.id, user_id: u.id, email: u.email, role, created_at: '2026-11-29' })
+const member = (u: { id: string; email: string }, role: Member['role']): Member => ({ workspace_id: CAFE.id, user_id: u.id, email: u.email, role, created_at: '2026-11-29', daily_digest: true })
 
 function Where() {
   const l = useLocation()
@@ -60,6 +62,8 @@ beforeEach(() => {
   vi.clearAllMocks()
   api.listOrganizations.mockResolvedValue([DENTAL])
   api.listFields.mockResolvedValue([])
+  api.listActivities.mockResolvedValue([])
+  api.listTasks.mockResolvedValue([])
   api.listContacts.mockResolvedValue([
     contact('c-1', 'Ana Santos', { organization_id: DENTAL.id, email: 'ana@northside.test', tags: ['vip'] }),
     contact('c-2', 'Leo Cruz', { tags: ['wholesale'] }),

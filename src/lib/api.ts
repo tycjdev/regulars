@@ -3,7 +3,8 @@
  * Security does not live here: the database's row level security decides what each user can see and do.
  */
 import { supabase } from './supabase'
-import type { Contact, ContactInput, CustomField, Deal, DealInput, FieldKind, Stage, Invite, InviteInfo, Member, Organization, OrganizationInput, Role, Workspace } from './types'
+import { browserTimezone } from './format'
+import type { Activity, ActivityKind, Contact, ContactInput, Task, TaskInput, CustomField, Deal, DealInput, FieldKind, Stage, Invite, InviteInfo, Member, Organization, OrganizationInput, Role, Workspace } from './types'
 
 /** Turn Supabase errors into plain messages people can act on. */
 function fail(error: { message: string } | null): never {
@@ -16,14 +17,14 @@ export async function listWorkspaces(): Promise<Workspace[]> {
   return data
 }
 
-export async function createWorkspace(name: string, currency = 'USD'): Promise<Workspace> {
-  const { data, error } = await supabase.rpc('create_workspace', { ws_name: name.trim(), ws_currency: currency })
+export async function createWorkspace(name: string, currency = 'USD', timezone = browserTimezone()): Promise<Workspace> {
+  const { data, error } = await supabase.rpc('create_workspace', { ws_name: name.trim(), ws_currency: currency, ws_timezone: timezone })
   if (error) fail(error)
   return data as Workspace
 }
 
-export async function updateWorkspace(id: string, changes: { name: string; currency: string }): Promise<void> {
-  const { data, error } = await supabase.from('workspaces').update({ name: changes.name.trim(), currency: changes.currency }).eq('id', id).select('id')
+export async function updateWorkspace(id: string, changes: { name: string; currency: string; timezone: string }): Promise<void> {
+  const { data, error } = await supabase.from('workspaces').update({ name: changes.name.trim(), currency: changes.currency, timezone: changes.timezone }).eq('id', id).select('id')
   if (error) fail(error)
   if (!data?.length) throw new Error('Only owners and admins can change workspace settings.')
 }
@@ -222,4 +223,58 @@ export function subscribeDeals(workspaceId: string, onChange: (c: DealChange) =>
     })
     .subscribe()
   return () => { void supabase.removeChannel(channel) }
+}
+
+/* ------------------------------------------------------------------ M4: activity and tasks */
+
+export async function listActivities(contactId: string): Promise<Activity[]> {
+  const { data, error } = await supabase.from('activities').select('*').eq('contact_id', contactId).order('occurred_at', { ascending: false })
+  if (error) fail(error)
+  return data
+}
+
+export async function addActivity(workspaceId: string, contactId: string, kind: ActivityKind, body: string, userId: string): Promise<Activity> {
+  const { data, error } = await supabase.from('activities')
+    .insert({ workspace_id: workspaceId, contact_id: contactId, kind, body: body.trim(), created_by: userId }).select().single()
+  if (error) fail(error)
+  return data
+}
+
+export async function deleteActivity(id: string): Promise<void> {
+  const { data, error } = await supabase.from('activities').delete().eq('id', id).select('id')
+  if (error) fail(error)
+  if (!data?.length) throw new Error('Only the person who wrote it, or an admin, can delete this.')
+}
+
+export async function listTasks(workspaceId: string): Promise<Task[]> {
+  const { data, error } = await supabase.from('tasks').select('*').eq('workspace_id', workspaceId).order('due_on', { nullsFirst: false }).order('created_at')
+  if (error) fail(error)
+  return data
+}
+
+export async function saveTask(workspaceId: string, input: TaskInput, userId: string, id?: string): Promise<Task> {
+  const row = clean({ ...input })
+  const query = id
+    ? supabase.from('tasks').update(row).eq('id', id)
+    : supabase.from('tasks').insert({ ...row, workspace_id: workspaceId, created_by: userId })
+  const { data, error } = await query.select().single()
+  if (error) fail(error)
+  return data
+}
+
+export async function setTaskDone(id: string, done: boolean): Promise<Task> {
+  const { data, error } = await supabase.from('tasks').update({ done_at: done ? new Date().toISOString() : null }).eq('id', id).select().single()
+  if (error) fail(error)
+  return data
+}
+
+export async function deleteTask(id: string): Promise<void> {
+  const { error } = await supabase.from('tasks').delete().eq('id', id)
+  if (error) fail(error)
+}
+
+/** Turn your own morning email on or off for one workspace. */
+export async function setDailyDigest(workspaceId: string, userId: string, on: boolean): Promise<void> {
+  const { error } = await supabase.from('members').update({ daily_digest: on }).eq('workspace_id', workspaceId).eq('user_id', userId)
+  if (error) fail(error)
 }

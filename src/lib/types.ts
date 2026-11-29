@@ -6,6 +6,7 @@ export interface Workspace {
   created_by: string | null
   created_at: string
   currency: string
+  timezone: string
 }
 
 export interface Member {
@@ -14,6 +15,7 @@ export interface Member {
   role: Role
   email: string
   created_at: string
+  daily_digest: boolean
 }
 
 export interface Invite {
@@ -111,3 +113,30 @@ export interface Deal {
 }
 
 export type DealInput = Pick<Deal, 'title' | 'value' | 'stage_id' | 'contact_id' | 'organization_id' | 'expected_close' | 'notes'>
+
+export type ActivityKind = 'note' | 'call' | 'meeting' | 'email'
+export interface Activity {
+  id: string
+  workspace_id: string
+  contact_id: string
+  kind: ActivityKind
+  body: string
+  occurred_at: string
+  created_by: string | null
+  created_at: string
+}
+
+export interface Task {
+  id: string
+  workspace_id: string
+  title: string
+  due_on: string | null
+  done_at: string | null
+  assignee_id: string | null
+  contact_id: string | null
+  deal_id: string | null
+  created_by: string | null
+  created_at: string
+  updated_at: string
+}
+export type TaskInput = Pick<Task, 'title' | 'due_on' | 'assignee_id' | 'contact_id' | 'deal_id'>

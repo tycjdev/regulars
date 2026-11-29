@@ -4,13 +4,13 @@
  * Two windows on the same demo address stay in sync, like Supabase Realtime does for real.
  */
 import type {
-  Contact, ContactInput, CustomField, Deal, DealInput, FieldKind, Invite, InviteInfo, Member, Organization, OrganizationInput, Role, Stage, Workspace,
+  Activity, ActivityKind, Contact, ContactInput, CustomField, Task, TaskInput, Deal, DealInput, FieldKind, Invite, InviteInfo, Member, Organization, OrganizationInput, Role, Stage, Workspace,
 } from '../src/lib/types'
 import { DEMO_USER } from './auth'
 
 const WS = 'demo-cafe'
 const now = '2026-11-29T09:00:00Z'
-type Db = { workspaces: Workspace[]; members: Member[]; invites: Invite[]; contacts: Contact[]; orgs: Organization[]; fields: CustomField[]; stages: Stage[]; deals: Deal[] }
+type Db = { workspaces: Workspace[]; members: Member[]; invites: Invite[]; contacts: Contact[]; orgs: Organization[]; fields: CustomField[]; stages: Stage[]; deals: Deal[]; activities: Activity[]; tasks: Task[] }
 
 function seed(): Db {
   const org = (id: string, name: string, website: string | null, tags: string[]): Organization =>
@@ -20,12 +20,17 @@ function seed(): Db {
   const stage = (i: number, name: string, kind: Stage['kind']): Stage => ({ id: `s-${i}`, workspace_id: WS, name, kind, position: i })
   const d = (id: string, title: string, s: number, value: number, contact_id: string | null, organization_id: string | null, pos: number, expected_close: string | null = null): Deal =>
     ({ id, workspace_id: WS, title, value, stage_id: `s-${s}`, position: pos, contact_id, organization_id, expected_close, notes: null, created_at: now, updated_at: now })
+  const day = (offset: number) => { const t = new Date(Date.now() + offset * 864e5); return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(t) }
+  const act = (id: string, contact_id: string, kind: ActivityKind, body: string, daysAgo: number): Activity =>
+    ({ id, workspace_id: WS, contact_id, kind, body, occurred_at: new Date(Date.now() - daysAgo * 864e5).toISOString(), created_by: DEMO_USER.id, created_at: now })
+  const task = (id: string, title: string, dueOffset: number, assignee_id: string | null, contact_id: string | null): Task =>
+    ({ id, workspace_id: WS, title, due_on: day(dueOffset), done_at: null, assignee_id, contact_id, deal_id: null, created_by: DEMO_USER.id, created_at: now, updated_at: now })
   return {
-    workspaces: [{ id: WS, name: 'The Corner Café', created_by: DEMO_USER.id, created_at: now, currency: 'PHP' }],
+    workspaces: [{ id: WS, name: 'The Corner Café', created_by: DEMO_USER.id, created_at: now, currency: 'PHP', timezone: 'Asia/Manila' }],
     members: [
-      { workspace_id: WS, user_id: DEMO_USER.id, email: DEMO_USER.email, role: 'owner', created_at: now },
-      { workspace_id: WS, user_id: 'u-ana', email: 'ana@cornercafe.ph', role: 'member', created_at: now },
-      { workspace_id: WS, user_id: 'u-jo', email: 'jo@cornercafe.ph', role: 'viewer', created_at: now },
+      { workspace_id: WS, user_id: DEMO_USER.id, email: DEMO_USER.email, role: 'owner', created_at: now, daily_digest: true },
+      { workspace_id: WS, user_id: 'u-ana', email: 'ana@cornercafe.ph', role: 'member', created_at: now, daily_digest: true },
+      { workspace_id: WS, user_id: 'u-jo', email: 'jo@cornercafe.ph', role: 'viewer', created_at: now, daily_digest: true },
     ],
     invites: [],
     orgs: [
@@ -54,10 +59,22 @@ function seed(): Db {
       d('d-6', 'Daily lattes for Hive Coworking', 3, 6200, 'c-5', 'o-cowork', 1000),
       d('d-7', 'Office party, 40 cups', 4, 4800, null, null, 1000),
     ],
+    activities: [
+      act('a-1', 'c-1', 'call', 'Ana wants a tasting for the office on Friday. 12 people, mostly lattes.', 2),
+      act('a-2', 'c-1', 'note', 'Prefers oat milk. Budget approved by the clinic owner.', 5),
+      act('a-3', 'c-3', 'meeting', 'Walked through the pastry menu with Maya at the hotel.', 3),
+    ],
+    tasks: [
+      task('t-1', 'Send the catering quote to Northside Dental', -1, DEMO_USER.id, 'c-1'),
+      task('t-2', 'Call Ana to confirm the tasting', 0, DEMO_USER.id, 'c-1'),
+      task('t-3', 'Drop off pastry samples at Sunrise Hotel', 0, DEMO_USER.id, 'c-3'),
+      task('t-4', 'Follow up with Leo about bulk beans', 3, 'u-ana', 'c-2'),
+      task('t-5', 'Order more oat milk', 5, DEMO_USER.id, null),
+    ],
   }
 }
 
-const KEY = 'regulars-demo-db'
+const KEY = 'regulars-demo-db-v2'
 const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('regulars-demo') : null
 const load = (): Db => {
   const raw = localStorage.getItem(KEY)
@@ -77,16 +94,16 @@ if (new URLSearchParams(location.search).has('reset')) localStorage.removeItem(K
 export const listWorkspaces = async () => wait(load().workspaces)
 export async function createWorkspace(name: string, currency = 'USD'): Promise<Workspace> {
   const db = load()
-  const ws = { id: id('ws'), name: name.trim(), created_by: DEMO_USER.id, created_at: stamp(), currency }
+  const ws = { id: id('ws'), name: name.trim(), created_by: DEMO_USER.id, created_at: stamp(), currency, timezone: 'Asia/Manila' }
   db.workspaces.push(ws)
-  db.members.push({ workspace_id: ws.id, user_id: DEMO_USER.id, email: DEMO_USER.email, role: 'owner', created_at: stamp() })
+  db.members.push({ workspace_id: ws.id, user_id: DEMO_USER.id, email: DEMO_USER.email, role: 'owner', created_at: stamp(), daily_digest: true })
   save(db)
   return wait(ws)
 }
-export async function updateWorkspace(wsId: string, changes: { name: string; currency: string }) {
+export async function updateWorkspace(wsId: string, changes: { name: string; currency: string; timezone: string }) {
   const db = load()
   const ws = db.workspaces.find((w) => w.id === wsId)
-  if (ws) Object.assign(ws, { name: changes.name.trim(), currency: changes.currency })
+  if (ws) Object.assign(ws, { name: changes.name.trim(), currency: changes.currency, timezone: changes.timezone })
   save(db)
   await wait(null)
 }
@@ -165,4 +182,27 @@ export function subscribeDeals(_wsId: string, onChange: (c: DealChange) => void)
   const fn = (e: MessageEvent<DealChange>) => onChange(e.data)
   channel?.addEventListener('message', fn)
   return () => channel?.removeEventListener('message', fn)
+}
+
+export const listActivities = async (cid: string) => wait(load().activities.filter((a) => a.contact_id === cid).sort((a, b) => b.occurred_at.localeCompare(a.occurred_at)))
+export async function addActivity(wsId: string, cid: string, kind: ActivityKind, body: string, user: string): Promise<Activity> {
+  const db = load(); const a = { id: id('a'), workspace_id: wsId, contact_id: cid, kind, body: body.trim(), occurred_at: stamp(), created_by: user, created_at: stamp() }
+  db.activities.push(a); save(db); return wait(a)
+}
+export async function deleteActivity(aid: string) { const db = load(); db.activities = db.activities.filter((a) => a.id !== aid); save(db); await wait(null) }
+export const listTasks = async (wsId: string) => wait(load().tasks.filter((t) => t.workspace_id === wsId))
+export async function saveTask(wsId: string, input: TaskInput, user: string, tid?: string): Promise<Task> {
+  const db = load()
+  let t = db.tasks.find((x) => x.id === tid)
+  if (t) Object.assign(t, input, { updated_at: stamp() })
+  else { t = { ...input, id: id('t'), workspace_id: wsId, done_at: null, created_by: user, created_at: stamp(), updated_at: stamp() }; db.tasks.push(t) }
+  save(db); return wait(t)
+}
+export async function setTaskDone(tid: string, done: boolean): Promise<Task> {
+  const db = load(); const t = db.tasks.find((x) => x.id === tid)!
+  t.done_at = done ? stamp() : null; save(db); return wait(t)
+}
+export async function deleteTask(tid: string) { const db = load(); db.tasks = db.tasks.filter((t) => t.id !== tid); save(db); await wait(null) }
+export async function setDailyDigest(wsId: string, userId: string, on: boolean) {
+  const db = load(); const m = db.members.find((x) => x.workspace_id === wsId && x.user_id === userId); if (m) m.daily_digest = on; save(db); await wait(null)
 }

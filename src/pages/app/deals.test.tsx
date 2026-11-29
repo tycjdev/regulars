@@ -29,7 +29,7 @@ import Settings from './Settings'
 
 const MAYA = { id: 'u-maya', email: 'maya@cornercafe.test' }
 const VIC = { id: 'u-vic', email: 'vic@cornercafe.test' }
-const CAFE: Workspace = { id: 'ws-cafe', name: 'The Corner Café', created_by: MAYA.id, created_at: '2026-11-29', currency: 'PHP' }
+const CAFE: Workspace = { id: 'ws-cafe', name: 'The Corner Café', created_by: MAYA.id, created_at: '2026-11-29', currency: 'PHP', timezone: 'Asia/Manila' }
 const STAGES: Stage[] = ['Lead', 'Contacted', 'Proposal', 'Won', 'Lost'].map((name, i) => ({
   id: `s-${i}`, workspace_id: CAFE.id, name, position: i, kind: name === 'Won' ? 'won' : name === 'Lost' ? 'lost' : 'open',
 }))
@@ -39,7 +39,7 @@ const deal = (id: string, title: string, stage: number, value: number | null, ex
 })
 const DENTAL: Organization = { id: 'org-1', workspace_id: CAFE.id, name: 'Northside Dental', website: null, phone: null, notes: null, tags: [], created_at: '', updated_at: '' }
 const ANA: Contact = { id: 'c-1', workspace_id: CAFE.id, name: 'Ana Santos', email: null, phone: null, title: null, organization_id: DENTAL.id, notes: null, tags: [], custom: {}, created_at: '', updated_at: '' }
-const member = (u: { id: string; email: string }, role: Member['role']): Member => ({ workspace_id: CAFE.id, user_id: u.id, email: u.email, role, created_at: '' })
+const member = (u: { id: string; email: string }, role: Member['role']): Member => ({ workspace_id: CAFE.id, user_id: u.id, email: u.email, role, created_at: '', daily_digest: true })
 
 let live: ((c: { type: 'upsert'; deal: Deal } | { type: 'delete'; id: string }) => void) | null = null
 
@@ -162,7 +162,7 @@ describe('workspace settings', () => {
     await userEvent.selectOptions(await screen.findByLabelText('Currency'), 'USD')
     expect(screen.getByText('$18,000')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Save settings' }))
-    await waitFor(() => expect(api.updateWorkspace).toHaveBeenCalledWith(CAFE.id, { name: 'The Corner Café', currency: 'USD' }))
+    await waitFor(() => expect(api.updateWorkspace).toHaveBeenCalledWith(CAFE.id, { name: 'The Corner Café', currency: 'USD', timezone: 'Asia/Manila' }))
   })
 
   it('viewers cannot change settings', async () => {

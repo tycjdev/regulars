@@ -45,3 +45,13 @@ export function currencyOptions(): { code: string; label: string }[] {
   const rest = all.filter((c) => !COMMON.includes(c))
   return [...COMMON, ...rest].map((code) => ({ code, label: `${code} · ${names?.of(code) ?? code}` }))
 }
+
+/** The viewer's own timezone, like "Asia/Manila". */
+export const browserTimezone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' } catch { return 'UTC' } }
+
+/** Every timezone the browser knows, as "Asia/Manila" style names. */
+export function timezoneOptions(): string[] {
+  const intl = Intl as typeof Intl & { supportedValuesOf?: (k: 'timeZone') => string[] }
+  const all = intl.supportedValuesOf?.('timeZone') ?? ['UTC', 'Asia/Manila', 'Asia/Singapore', 'Europe/London', 'America/New_York', 'America/Chicago', 'America/Los_Angeles', 'Australia/Sydney']
+  return all.includes('UTC') ? all : ['UTC', ...all]
+}
