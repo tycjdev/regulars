@@ -36,6 +36,7 @@ export const routes: RouteObject[] = [
               { path: 'companies/new', lazy: page(() => import('./pages/app/CompanyEdit')) },
               { path: 'companies/:orgId', lazy: page(() => import('./pages/app/CompanyEdit')) },
               { path: 'fields', lazy: page(() => import('./pages/app/Fields')) },
+              { path: 'activity', lazy: page(() => import('./pages/app/Activity')) },
               { path: 'team', lazy: page(() => import('./pages/app/Team')) },
             ],
           },

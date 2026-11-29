@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { Check, Copy, Mail, UserMinus, UserPlus } from 'lucide-react'
-import { cancelInvite, createInvite, inviteLink, listInvites, removeMember } from '../../lib/api'
+import { cancelInvite, changeRole, createInvite, inviteLink, listInvites, removeMember } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { ROLE_LABEL, canManageTeam, type Invite, type Role } from '../../lib/types'
 import { Alert, Avatar, Button, Chip, PageHeader, SelectField, TextField, messageOf } from '../../components/ui'
@@ -78,6 +78,10 @@ export default function Team() {
     }
   }
 
+  // Mirrors the database's rules: never yourself or the owner, and only the owner touches admins.
+  const mayChange = (m: { user_id: string; role: Role }) =>
+    manager && m.user_id !== user?.id && m.role !== 'owner' && (myRole === 'owner' || m.role !== 'admin')
+
   const emailLooksValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
 
   return (
@@ -128,7 +132,15 @@ export default function Team() {
                 <Avatar email={m.email} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold">{m.email}{isMe && <span className="font-medium text-mute"> (you)</span>}</p>
-                  <p className="mt-0.5"><Chip tone={m.role === 'owner' ? 'amber' : m.role === 'viewer' ? 'gray' : 'brand'}>{ROLE_LABEL[m.role]}</Chip></p>
+                  {mayChange(m) ? (
+                    <select aria-label={`Role for ${m.email}`} value={m.role} title={ROLE_HELP[m.role]}
+                      onChange={(e) => run(async () => { await changeRole(workspace.id, m.user_id, e.target.value as Role); await reload() })}
+                      className="mt-1 rounded-lg border-2 border-line bg-white px-2 py-1 font-mono text-xs font-semibold text-brand-dark outline-none hover:border-ink/20 focus:border-brand">
+                      {(myRole === 'owner' ? ['admin', 'member', 'viewer'] as Role[] : ['member', 'viewer'] as Role[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
+                    </select>
+                  ) : (
+                    <p className="mt-0.5"><Chip tone={m.role === 'owner' ? 'amber' : m.role === 'viewer' ? 'gray' : 'brand'}>{ROLE_LABEL[m.role]}</Chip></p>
+                  )}
                 </div>
                 {canRemove && (
                   <Button size="sm" variant={isMe ? 'secondary' : 'danger'} onClick={() => run(async () => {

@@ -237,3 +237,20 @@ export async function importContacts(wsId: string, rows: ImportRow[]) {
   }
   save(db); return wait({ created, skipped, companies_created })
 }
+
+export async function listAudit(wsId: string) {
+  const ago = (m: number) => new Date(Date.now() - m * 60000).toISOString()
+  const e = (id: number, who: string, action: string, entity: string, summary: string, changes: Record<string, unknown>, m: number) =>
+    ({ id, workspace_id: wsId, actor_id: null, actor_email: who, action, entity, entity_id: null, summary, changes, at: ago(m) })
+  return wait([
+    e(6, 'ana@cornercafe.ph', 'update', 'deal', 'Daily lattes for Hive Coworking', { stage: { from: 'Proposal', to: 'Won' }, stage_id: { from: 's-2', to: 's-3' } }, 12),
+    e(5, 'maya@cornercafe.ph', 'update', 'member', 'jo@cornercafe.ph', { role: { from: 'member', to: 'viewer' } }, 50),
+    e(4, 'ana@cornercafe.ph', 'create', 'task', 'Call Ana to confirm the tasting', {}, 95),
+    e(3, 'maya@cornercafe.ph', 'update', 'contact', 'Ana Santos', { phone: { from: null, to: '0917 555 0100' }, tags: { from: ['regular'], to: ['regular', 'vip'] } }, 180),
+    e(2, 'maya@cornercafe.ph', 'import', 'contact', '42 contacts imported', { created: 42, skipped: 3, companies_created: 4 }, 60 * 26),
+    e(1, 'maya@cornercafe.ph', 'delete', 'deal', 'Office party, 40 cups', {}, 60 * 30),
+  ])
+}
+export async function changeRole(wsId: string, userId: string, role: Role) {
+  const db = load(); const m = db.members.find((x) => x.workspace_id === wsId && x.user_id === userId); if (m) m.role = role; save(db); await wait(null)
+}

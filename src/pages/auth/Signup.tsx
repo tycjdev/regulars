@@ -1,9 +1,10 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../lib/auth'
 import { Alert, AuthShell, Button, TextField } from '../../components/ui'
 import { safeNext } from './next'
+import { Turnstile, type TurnstileHandle } from '../../components/Turnstile'
 
 const MIN_PASSWORD = 8
 
@@ -17,6 +18,8 @@ export default function Signup() {
   const [error, setError] = useState<string | null>(null)
   const [sentTo, setSentTo] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [captcha, setCaptcha] = useState<string | null>(null)
+  const bot = useRef<TurnstileHandle>(null)
 
   if (user) return <Navigate to={next} replace />
 
@@ -31,9 +34,10 @@ export default function Signup() {
     const { data, error } = await supabase.auth.signUp({
       email: email.trim(),
       password,
-      options: { emailRedirectTo: `${window.location.origin}${next}` },
+      options: { emailRedirectTo: `${window.location.origin}${next}`, captchaToken: captcha ?? undefined },
     })
     setBusy(false)
+    bot.current?.reset() // each bot-check token works once
     if (error) {
       setError(error.message)
       return
@@ -62,7 +66,8 @@ export default function Signup() {
         <TextField label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
         <TextField label="Password" type="password" autoComplete="new-password" required minLength={MIN_PASSWORD}
           hint={`At least ${MIN_PASSWORD} characters.`} value={password} onChange={(e) => setPassword(e.target.value)} />
-        <Button type="submit" className="w-full" disabled={busy || !email || !password}>{busy ? 'Creating account…' : 'Create account'}</Button>
+        <Turnstile ref={bot} onToken={setCaptcha} />
+        <Button type="submit" className="w-full" disabled={busy || !email || !password || !captcha}>{busy ? 'Creating account…' : 'Create account'}</Button>
       </form>
     </AuthShell>
   )

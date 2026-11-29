@@ -4,7 +4,7 @@
  */
 import { supabase } from './supabase'
 import { browserTimezone } from './format'
-import type { Activity, ActivityKind, Contact, ContactInput, Task, TaskInput, CustomField, Deal, DealInput, FieldKind, Stage, Invite, InviteInfo, Member, Organization, OrganizationInput, Role, Workspace } from './types'
+import type { Activity, ActivityKind, AuditEntry, Contact, ContactInput, Task, TaskInput, CustomField, Deal, DealInput, FieldKind, Stage, Invite, InviteInfo, Member, Organization, OrganizationInput, Role, Workspace } from './types'
 
 /** Turn Supabase errors into plain messages people can act on. */
 function fail(error: { message: string } | null): never {
@@ -297,4 +297,17 @@ export async function importContacts(workspaceId: string, rows: ImportRow[]): Pr
   const { data, error } = await supabase.rpc('import_contacts', { ws: workspaceId, rows })
   if (error) fail(error)
   return data as ImportResult
+}
+
+/* ------------------------------------------------------------------ M6: audit log and roles */
+
+export async function listAudit(workspaceId: string, limit = 200): Promise<AuditEntry[]> {
+  const { data, error } = await supabase.from('audit_log').select('*').eq('workspace_id', workspaceId).order('at', { ascending: false }).limit(limit)
+  if (error) fail(error)
+  return data
+}
+
+export async function changeRole(workspaceId: string, userId: string, role: Role): Promise<void> {
+  const { error } = await supabase.rpc('change_role', { ws: workspaceId, member_id: userId, new_role: role })
+  if (error) fail(error)
 }

@@ -140,3 +140,16 @@ export interface Task {
   updated_at: string
 }
 export type TaskInput = Pick<Task, 'title' | 'due_on' | 'assignee_id' | 'contact_id' | 'deal_id'>
+
+export interface AuditEntry {
+  id: number
+  workspace_id: string
+  actor_id: string | null
+  actor_email: string | null
+  action: 'create' | 'update' | 'delete' | 'import'
+  entity: string
+  entity_id: string | null
+  summary: string
+  changes: Record<string, unknown>
+  at: string
+}
