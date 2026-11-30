@@ -4,7 +4,7 @@
  */
 import { supabase } from './supabase'
 import { browserTimezone } from './format'
-import type { AiChat, AiQuota, ChatRules, AskLink, AskTurn, Billing, Plan, PlanId, Report, Subscription, Usage, Activity, ActivityKind, AuditEntry, Contact, ContactInput, Task, TaskInput, CustomField, Deal, DealInput, FieldKind, Stage, Invite, InviteInfo, Member, Organization, OrganizationInput, Role, Workspace } from './types'
+import type { AiChat, AiQuota, ChatRules, AskLink, AskTurn, Billing, Plan, PlanId, Report, Subscription, Usage, Activity, ActivityKind, AuditEntry, Contact, ContactInput, Task, TaskInput, CustomField, Deal, DealInput, LostReason, FieldKind, Stage, Invite, InviteInfo, Member, Organization, OrganizationInput, Role, Workspace } from './types'
 
 /** Turn Supabase errors into plain messages people can act on. */
 function fail(error: { message: string } | null): never {
@@ -203,6 +203,12 @@ export async function moveDeal(id: string, stageId: string, position: number): P
   if (!data?.length) throw new Error('You can’t move deals in this workspace.')
 }
 
+/** Why a lost deal was lost. The database clears it again if the deal is reopened. */
+export async function setLostReason(id: string, reason: LostReason | null): Promise<void> {
+  const { error } = await supabase.from('deals').update({ lost_reason: reason }).eq('id', id)
+  if (error) fail(error)
+}
+
 export async function deleteDeal(id: string): Promise<void> {
   const { error } = await supabase.from('deals').delete().eq('id', id)
   if (error) fail(error)
@@ -369,7 +375,9 @@ export async function getReport(workspaceId: string): Promise<Report> {
   const r = data as Report
   // Postgres sends sums as numeric; make sure the charts get plain numbers.
   return { ...r, open_value: Number(r.open_value), won_value: Number(r.won_value),
-    by_stage: r.by_stage.map((s) => ({ ...s, value: Number(s.value), count: Number(s.count) })) }
+    by_stage: r.by_stage.map((s) => ({ ...s, value: Number(s.value), count: Number(s.count) })),
+    forecast_value: Number(r.forecast_value ?? 0),
+    won_by_owner: (r.won_by_owner ?? []).map((o) => ({ ...o, value: Number(o.value), count: Number(o.count) })) }
 }
 
 /* ---------------------------------------------------------------- M9: AI helpers */

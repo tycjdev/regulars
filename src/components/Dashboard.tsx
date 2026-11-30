@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { TrendingUp, Trophy, Target, UserPlus } from 'lucide-react'
-import type { Report } from '../lib/types'
+import { CalendarCheck, Moon, TrendingUp, Trophy, Target, UserPlus } from 'lucide-react'
+import { STALE_DAYS, lostReasonLabel, type Report } from '../lib/types'
 import { money, moneyShort } from '../lib/format'
 
 /**
@@ -93,6 +93,61 @@ function WeekColumns({ report }: { report: Report }) {
   )
 }
 
+/** A short ranked list with one bar per row: why deals were lost, or who won the most. */
+function RankBars({ id, title, note, rows, empty }:
+  { id: string; title: string; note: string; rows: { label: string; value: number; shown: string; tip: string }[]; empty: string }) {
+  const [hot, setHot] = useState<number | null>(null)
+  const max = Math.max(1, ...rows.map((r) => r.value))
+  return (
+    <section aria-labelledby={id} className="card p-6 sm:p-7">
+      <h2 id={id} className="text-lg font-bold">{title}</h2>
+      <p className="mt-1 text-sm text-sub">{note}</p>
+      {rows.length === 0 ? <p className="mt-6 rounded-xl bg-soft px-4 py-5 text-center text-sm text-mute">{empty}</p> : (
+        <ul className="mt-6 space-y-4">
+          {rows.map((r, i) => (
+            <li key={r.label} className="grid grid-cols-[minmax(0,8rem)_1fr_auto] items-center gap-3">
+              <span className="truncate text-sm font-semibold text-ink" title={r.label}>{r.label}</span>
+              <span className="relative block py-2" tabIndex={0} aria-label={r.tip} onMouseEnter={() => setHot(i)} onMouseLeave={() => setHot(null)} onFocus={() => setHot(i)} onBlur={() => setHot(null)}>
+                <span className="block h-3 rounded-r-[4px] bg-ink/[.06]">
+                  <span className={`block h-3 rounded-r-[4px] ${hot === i ? 'bg-brand-dark' : 'bg-brand'}`} style={{ width: `${Math.max(2, (r.value / max) * 100)}%` }} />
+                </span>
+                {hot === i && <Tip text={r.tip} />}
+              </span>
+              <span className="w-16 text-right font-mono text-xs text-sub" aria-hidden="true">{r.shown}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+/** Open deals expected to close this month, each counted at its stage's chance of winning. */
+function Forecast({ report, currency }: { report: Report; currency: string }) {
+  const value = report.forecast_value ?? 0
+  const count = report.forecast_count ?? 0
+  const stale = report.stale_count ?? 0
+  const month = new Date().toLocaleDateString(undefined, { month: 'long' })
+  return (
+    <section aria-labelledby="forecast-h" className="card flex flex-col p-6 sm:p-7">
+      <div className="flex items-center gap-3">
+        <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-brand-tint text-brand"><CalendarCheck size={20} aria-hidden="true" /></span>
+        <h2 id="forecast-h" className="font-mono text-[11px] font-semibold uppercase tracking-[.12em] text-mute">Forecast, {month}</h2>
+      </div>
+      <p className="mt-4 text-[32px] font-extrabold leading-none tracking-tight text-ink" title={money(value, currency)}>{moneyShort(value, currency)}</p>
+      <p className="mt-2 text-sm text-sub">
+        {count ? `Likely from ${count} open ${count === 1 ? 'deal' : 'deals'} expected to close this month, weighted by each stage's chance of winning.`
+          : 'No open deals are expected to close this month. Add an expected close date to a deal to see it here.'}
+      </p>
+      <span className="min-h-5 flex-1" aria-hidden="true" />
+      <div className={`flex items-center gap-2 rounded-xl px-3.5 py-3 text-sm font-semibold ${stale ? 'bg-amber/15 text-amber-dark' : 'bg-soft text-sub'}`}>
+        <Moon size={16} aria-hidden="true" />
+        {stale ? `${stale} open ${stale === 1 ? 'deal has' : 'deals have'} gone quiet (no change in ${STALE_DAYS}+ days)` : `No deals have gone quiet. Nice.`}
+      </div>
+    </section>
+  )
+}
+
 export function Dashboard({ report, currency }: { report: Report; currency: string }) {
   const closed = report.won_count + report.lost_count
   const rate = closed ? Math.round((report.won_count / closed) * 100) : null
@@ -111,6 +166,19 @@ export function Dashboard({ report, currency }: { report: Report; currency: stri
       <div className="grid gap-5 lg:grid-cols-2">
         <StageBars report={report} currency={currency} />
         <WeekColumns report={report} />
+      </div>
+      <div className="grid gap-5 lg:grid-cols-3">
+        <Forecast report={report} currency={currency} />
+        <RankBars id="lost-h" title="Why deals were lost" note="Lost in the last 30 days."
+          empty="No lost deals in the last 30 days."
+          rows={(report.lost_reasons ?? []).map((r) => ({ label: lostReasonLabel(r.reason), value: r.count, shown: String(r.count),
+            tip: `${lostReasonLabel(r.reason)}: ${r.count} ${r.count === 1 ? 'deal' : 'deals'}` }))} />
+        <RankBars id="owners-h" title="Won by owner" note="Value won in the last 30 days."
+          empty="No deals won in the last 30 days."
+          rows={(report.won_by_owner ?? []).map((o) => {
+            const name = o.owner.split('@')[0]
+            return { label: name, value: o.value, shown: moneyShort(o.value, currency), tip: `${name}: ${money(o.value, currency)} from ${o.count} ${o.count === 1 ? 'deal' : 'deals'}` }
+          })} />
       </div>
     </div>
   )

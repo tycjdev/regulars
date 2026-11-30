@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { ArrowLeft, SquareKanban, Trash2 } from 'lucide-react'
 import { deleteDeal, getDeal, listContacts, listOrganizations, listStages, saveDeal } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
-import { canEdit, type Contact, type Deal, type DealInput, type Organization, type Stage } from '../../lib/types'
+import { LOST_REASONS, canEdit, daysInStage, type Contact, type Deal, type DealInput, type LostReason, type Organization, type Stage } from '../../lib/types'
 import { currencySymbol, money, shortDate } from '../../lib/format'
 import { Alert, Button, EmptyState, SelectField, Spinner, TextArea, TextField, messageOf } from '../../components/ui'
 import { useWorkspace } from './WorkspaceLayout'
@@ -15,7 +15,7 @@ export default function DealEdit() {
   const { dealId } = useParams()
   const isNew = !dealId
   const [params] = useSearchParams()
-  const { workspace, myRole } = useWorkspace()
+  const { workspace, myRole, members } = useWorkspace()
   const { user } = useAuth()
   const navigate = useNavigate()
   const base = `/app/w/${workspace.id}`
@@ -23,7 +23,7 @@ export default function DealEdit() {
   const currency = workspace.currency
 
   const [deal, setDeal] = useState<Deal | null | undefined>(isNew ? null : undefined)
-  const [form, setForm] = useState<DealInput>({ title: '', value: null, stage_id: params.get('stage') ?? '', contact_id: params.get('contact'), organization_id: null, expected_close: null, notes: null, closed_at: null })
+  const [form, setForm] = useState<DealInput>({ title: '', value: null, stage_id: params.get('stage') ?? '', contact_id: params.get('contact'), organization_id: null, expected_close: null, notes: null, closed_at: null, owner_id: null, lost_reason: null })
   const [amount, setAmount] = useState('')
   const [stages, setStages] = useState<Stage[]>([])
   const [contacts, setContacts] = useState<Contact[]>([])
@@ -38,17 +38,17 @@ export default function DealEdit() {
         setStages(s)
         setContacts(c)
         setOrgs(o)
-        if (isNew) setForm((f) => ({ ...f, stage_id: f.stage_id || s[0]?.id || '' }))
+        if (isNew) setForm((f) => ({ ...f, stage_id: f.stage_id || s[0]?.id || '', owner_id: f.owner_id ?? user?.id ?? null }))
         else {
           setDeal(d)
           if (d) {
-            setForm({ title: d.title, value: d.value, stage_id: d.stage_id, contact_id: d.contact_id, organization_id: d.organization_id, expected_close: d.expected_close, notes: d.notes, closed_at: d.closed_at ?? null })
+            setForm({ title: d.title, value: d.value, stage_id: d.stage_id, contact_id: d.contact_id, organization_id: d.organization_id, expected_close: d.expected_close, notes: d.notes, closed_at: d.closed_at ?? null, owner_id: d.owner_id ?? null, lost_reason: d.lost_reason ?? null })
             setAmount(d.value === null ? '' : String(d.value))
           }
         }
       })
       .catch((e) => setError(messageOf(e)))
-  }, [workspace.id, dealId, isNew])
+  }, [workspace.id, dealId, isNew, user?.id])
 
   const set = <K extends keyof DealInput>(k: K, v: DealInput[K]) => { setForm((f) => ({ ...f, [k]: v })); setSaved(false) }
 
@@ -110,6 +110,9 @@ export default function DealEdit() {
           <div className="text-right">
             <p className="font-mono text-2xl font-semibold">{money(deal.value, currency)}</p>
             <p className="font-mono text-xs font-semibold text-mute">ADDED {shortDate(deal.created_at).toUpperCase()}</p>
+            {stage?.kind === 'open' && (
+              <p className="font-mono text-xs font-semibold text-mute">{daysInStage(deal)} {daysInStage(deal) === 1 ? 'DAY' : 'DAYS'} IN {stage.name.toUpperCase()}</p>
+            )}
           </div>
         )}
       </header>
@@ -144,6 +147,16 @@ export default function DealEdit() {
                 <p className="mt-1.5 text-xs text-mute">Filled in automatically when the deal moves here. Change it if that was a mistake, or it really closed earlier. {form.closed_at ? '' : 'Leave it empty for today.'}</p>
               </div>
             )}
+            {stage?.kind === 'lost' && (
+              <SelectField label="Why was it lost?" value={form.lost_reason ?? ''} onChange={(e) => set('lost_reason', (e.target.value || null) as LostReason | null)} className="sm:max-w-[50%] sm:pr-2.5">
+                <option value="">Not given</option>
+                {LOST_REASONS.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+              </SelectField>
+            )}
+            <SelectField label="Owner" value={form.owner_id ?? ''} onChange={(e) => set('owner_id', e.target.value || null)} className="sm:max-w-[50%] sm:pr-2.5">
+              <option value="">No owner</option>
+              {members.map((m) => <option key={m.user_id} value={m.user_id}>{m.user_id === user?.id ? `${m.email} (you)` : m.email}</option>)}
+            </SelectField>
           </section>
 
           <section className="card space-y-5 p-6 sm:p-8">

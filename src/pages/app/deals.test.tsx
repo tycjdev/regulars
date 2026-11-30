@@ -13,6 +13,7 @@ const api = vi.hoisted(() => ({
   getDeal: vi.fn(),
   saveDeal: vi.fn(),
   moveDeal: vi.fn(),
+  setLostReason: vi.fn(),
   deleteDeal: vi.fn(),
   listContacts: vi.fn(),
   listOrganizations: vi.fn(),
@@ -126,6 +127,23 @@ describe('the board', () => {
     expect(screen.queryByRole('link', { name: 'Office coffee' })).not.toBeInTheDocument()
   })
 
+  it('cards show the owner, days in stage, and flag deals that have gone quiet; "My deals" shows only yours', async () => {
+    const old = new Date(Date.now() - 20 * 864e5).toISOString()
+    api.listDeals.mockResolvedValue([
+      deal('d-1', 'Office coffee', 0, 18000, { owner_id: MAYA.id, stage_changed_at: new Date().toISOString(), updated_at: new Date().toISOString() }),
+      deal('d-2', 'Wedding catering', 0, 42000, { owner_id: null, stage_changed_at: old, updated_at: old }),
+    ])
+    renderAt('/app/w/ws-cafe/deals')
+    const lead = await screen.findByRole('region', { name: 'Lead' })
+    expect(within(lead).getByText('maya')).toBeInTheDocument()
+    expect(within(lead).getByText('0D IN STAGE')).toBeInTheDocument()
+    expect(within(lead).getByText(/QUIET 20D/)).toBeInTheDocument()
+    expect(within(lead).getByText('No owner')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'My deals' }))
+    expect(screen.queryByRole('link', { name: 'Wedding catering' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Office coffee' })).toBeInTheDocument()
+  })
+
   it('viewers can see the board but get no Add buttons', async () => {
     renderAt('/app/w/ws-cafe/deals', 'viewer')
     await screen.findByRole('region', { name: 'Lead' })
@@ -163,6 +181,31 @@ describe('the deal page', () => {
     await userEvent.clear(won); await userEvent.type(won, '2026-11-12')
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(api.saveDeal).toHaveBeenCalledWith(CAFE.id, expect.objectContaining({ closed_at: '2026-11-12T12:00:00Z' }), MAYA.id, 'd-3'))
+  })
+
+  it('a deal can be handed to a teammate, and a lost deal can say why', async () => {
+    api.getDeal.mockResolvedValue(deal('d-5', 'Office party', 4, 4800, { owner_id: MAYA.id, closed_at: '2026-11-29T12:00:00Z' }))
+    api.saveDeal.mockResolvedValue(deal('d-5', 'Office party', 4, 4800))
+    renderAt('/app/w/ws-cafe/deals/d-5', 'viewer')
+    await screen.findByLabelText('Why was it lost?')
+    expect(screen.getByLabelText('Owner')).toBeDisabled()   // viewers look, they don't change
+  })
+
+  it('owners pick an owner and a lost reason, and both are saved', async () => {
+    api.listMembers.mockResolvedValue([member(MAYA, 'owner'), member(VIC, 'member')])
+    api.getDeal.mockResolvedValue(deal('d-5', 'Office party', 4, 4800, { owner_id: MAYA.id, closed_at: '2026-11-29T12:00:00Z' }))
+    api.saveDeal.mockResolvedValue(deal('d-5', 'Office party', 4, 4800))
+    auth.state.user = MAYA
+    api.listWorkspaces.mockResolvedValue([CAFE])
+    render(
+      <MemoryRouter initialEntries={['/app/w/ws-cafe/deals/d-5']}>
+        <Routes><Route path="/app/w/:wsId" element={<WorkspaceLayout />}><Route path="deals/:dealId" element={<DealEdit />} /></Route></Routes>
+      </MemoryRouter>,
+    )
+    await userEvent.selectOptions(await screen.findByLabelText('Why was it lost?'), 'price')
+    await userEvent.selectOptions(screen.getByLabelText('Owner'), VIC.id)
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(api.saveDeal).toHaveBeenCalledWith(CAFE.id, expect.objectContaining({ owner_id: VIC.id, lost_reason: 'price' }), MAYA.id, 'd-5'))
   })
 
   it('an open deal has no closed date field', async () => {

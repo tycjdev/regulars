@@ -4,19 +4,25 @@ import {
   DndContext, DragOverlay, KeyboardSensor, PointerSensor, closestCorners, useDraggable, useDroppable, useSensor, useSensors,
   type DragEndEvent, type DragStartEvent,
 } from '@dnd-kit/core'
-import { CalendarDays, Download, Plus, SquareKanban } from 'lucide-react'
-import { listContacts, listDeals, listOrganizations, listStages, moveDeal, subscribeDeals } from '../../lib/api'
-import { canEdit, type Contact, type Deal, type Organization, type Stage } from '../../lib/types'
+import { CalendarDays, Download, Moon, Plus, SquareKanban, X } from 'lucide-react'
+import { listContacts, listDeals, listOrganizations, listStages, moveDeal, setLostReason, subscribeDeals } from '../../lib/api'
+import { useAuth } from '../../lib/auth'
+import {
+  LOST_REASONS, STALE_DAYS, canEdit, daysInStage, daysQuiet, lostReasonLabel,
+  type Contact, type Deal, type LostReason, type Member, type Organization, type Stage,
+} from '../../lib/types'
 import { applyChange, inStage, placeDeal, totals } from '../../lib/pipeline'
 import { money, moneyShort, shortDate } from '../../lib/format'
 import { downloadCsv } from '../../lib/csv'
-import { Alert, EmptyState, PageHeader, Spinner, buttonClass, messageOf } from '../../components/ui'
+import { Alert, Avatar, EmptyState, PageHeader, Spinner, buttonClass, messageOf } from '../../components/ui'
 import { useWorkspace } from './WorkspaceLayout'
 
 const DOT: Record<number, string> = { 0: 'bg-slate-400', 1: 'bg-brand', 2: 'bg-amber' }
 const dotFor = (s: Stage) => (s.kind === 'won' ? 'bg-won' : s.kind === 'lost' ? 'bg-red-500' : DOT[s.position] ?? 'bg-brand')
 
-type Lookup = { contact: Map<string, Contact>; org: Map<string, Organization> }
+type Lookup = { contact: Map<string, Contact>; org: Map<string, Organization>; member: Map<string, Member>; kind: Map<string, Stage['kind']> }
+
+const ownerName = (m: Member | undefined) => (m ? m.email.split('@')[0] : 'No owner')
 
 /** What a deal card shows. Used on the board and as the "ghost" that follows your pointer while dragging. */
 function CardBody({ deal, currency, lookup }: { deal: Deal; currency: string; lookup: Lookup }) {
@@ -24,6 +30,11 @@ function CardBody({ deal, currency, lookup }: { deal: Deal; currency: string; lo
   const person = deal.contact_id ? lookup.contact.get(deal.contact_id)?.name : null
   const company = deal.organization_id ? lookup.org.get(deal.organization_id)?.name : null
   const who = [person, company].filter(Boolean).join(' · ')
+  const owner = deal.owner_id ? lookup.member.get(deal.owner_id) : undefined
+  const open = lookup.kind.get(deal.stage_id) === 'open'
+  const days = daysInStage(deal)
+  const quietDays = daysQuiet(deal)
+  const quiet = open && quietDays >= STALE_DAYS
   return (
     <>
       <Link to={`/app/w/${workspace.id}/deals/${deal.id}`} className="block text-sm font-semibold leading-snug text-ink outline-none hover:text-brand focus-visible:underline">{deal.title}</Link>
@@ -33,6 +44,21 @@ function CardBody({ deal, currency, lookup }: { deal: Deal; currency: string; lo
         {deal.expected_close && (
           <span className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-mute"><CalendarDays size={12} aria-hidden="true" />{shortDate(deal.expected_close).replace(/, \d{4}$/, '')}</span>
         )}
+      </div>
+      <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-line pt-2.5">
+        <span className="flex min-w-0 items-center gap-1.5" title={`Owner: ${owner?.email ?? 'nobody'}`}>
+          {owner ? <Avatar email={owner.email} size={20} /> : <span aria-hidden="true" className="h-5 w-5 shrink-0 rounded-md border-2 border-dashed border-ink/15" />}
+          <span className={`truncate text-[11px] font-semibold text-sub ${quiet ? 'sr-only' : ''}`}><span className="sr-only">Owner: </span>{ownerName(owner)}</span>
+        </span>
+        {quiet ? (
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-amber/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-dark" title={`Nothing has changed for ${quietDays} days`}>
+            <Moon size={11} aria-hidden="true" />QUIET {quietDays}D
+          </span>
+        ) : open ? (
+          <span className="shrink-0 font-mono text-[10px] font-semibold text-mute" title={`In this stage for ${days} ${days === 1 ? 'day' : 'days'}`}>{days}D IN STAGE</span>
+        ) : deal.lost_reason ? (
+          <span className="truncate font-mono text-[10px] font-semibold uppercase text-mute">{lostReasonLabel(deal.lost_reason)}</span>
+        ) : null}
       </div>
     </>
   )
@@ -89,10 +115,13 @@ function Column({ stage, deals, currency, lookup, editable, total }:
 }
 
 export default function Deals() {
-  const { workspace, myRole } = useWorkspace()
+  const { workspace, myRole, members } = useWorkspace()
+  const { user } = useAuth()
   const [stages, setStages] = useState<Stage[] | null>(null)
   const [deals, setDeals] = useState<Deal[]>([])
-  const [lookup, setLookup] = useState<Lookup>({ contact: new Map(), org: new Map() })
+  const [people, setPeople] = useState<Pick<Lookup, 'contact' | 'org'>>({ contact: new Map(), org: new Map() })
+  const [mine, setMine] = useState(false)
+  const [askWhy, setAskWhy] = useState<Deal | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [dragging, setDragging] = useState<Deal | null>(null)
   const editable = canEdit(myRole)
@@ -103,14 +132,17 @@ export default function Deals() {
       .then(([s, d, c, o]) => {
         setStages(s)
         setDeals(d)
-        setLookup({ contact: new Map(c.map((x) => [x.id, x])), org: new Map(o.map((x) => [x.id, x])) })
+        setPeople({ contact: new Map(c.map((x) => [x.id, x])), org: new Map(o.map((x) => [x.id, x])) })
       })
       .catch((e) => setError(messageOf(e)))
     return subscribeDeals(workspace.id, (change) => setDeals((all) => applyChange(all, change)))
   }, [workspace.id])
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor))
-  const sums = useMemo(() => totals(deals, stages ?? []), [deals, stages])
+  const lookup: Lookup = useMemo(() => ({ ...people, member: new Map(members.map((m) => [m.user_id, m])), kind: new Map((stages ?? []).map((s) => [s.id, s.kind])) }),
+    [people, members, stages])
+  const shown = useMemo(() => (mine ? deals.filter((d) => d.owner_id === user?.id) : deals), [deals, mine, user?.id])
+  const sums = useMemo(() => totals(shown, stages ?? []), [shown, stages])
 
   function onDragStart(e: DragStartEvent) {
     setDragging(deals.find((d) => d.id === e.active.id) ?? null)
@@ -137,19 +169,30 @@ export default function Deals() {
     try {
       setError(null)
       await moveDeal(deal.id, stageId, position)
+      // Just lost? Ask why, while it's fresh. It's optional, and the answers feed the report on Home.
+      if (deal.stage_id !== stageId && lookup.kind.get(stageId) === 'lost') setAskWhy(deal)
     } catch (err) {
       setDeals(before)
       setError(messageOf(err))
     }
   }
 
+  async function giveReason(reason: LostReason) {
+    const d = askWhy
+    setAskWhy(null)
+    if (!d) return
+    setDeals((all) => all.map((x) => (x.id === d.id ? { ...x, lost_reason: reason } : x)))
+    try { await setLostReason(d.id, reason) } catch (err) { setError(messageOf(err)) }
+  }
+
   if (!stages && !error) return <Spinner label="Loading your pipeline" />
 
   const stageName = new Map((stages ?? []).map((s) => [s.id, s.name]))
   const exportCsv = () => downloadCsv(`${workspace.name} deals.csv`, [
-    ['Deal', 'Value', 'Currency', 'Stage', 'Contact', 'Company', 'Expected close', 'Notes', 'Added'],
-    ...deals.map((d) => [d.title, d.value, currency, stageName.get(d.stage_id), d.contact_id ? lookup.contact.get(d.contact_id)?.name : '',
-      d.organization_id ? lookup.org.get(d.organization_id)?.name : '', d.expected_close, d.notes, d.created_at.slice(0, 10)]),
+    ['Deal', 'Value', 'Currency', 'Stage', 'Owner', 'Contact', 'Company', 'Expected close', 'Lost reason', 'Notes', 'Added'],
+    ...shown.map((d) => [d.title, d.value, currency, stageName.get(d.stage_id), d.owner_id ? lookup.member.get(d.owner_id)?.email : '',
+      d.contact_id ? lookup.contact.get(d.contact_id)?.name : '', d.organization_id ? lookup.org.get(d.organization_id)?.name : '',
+      d.expected_close, d.lost_reason ? lostReasonLabel(d.lost_reason) : '', d.notes, d.created_at.slice(0, 10)]),
   ])
   const addButton = editable && (
     <Link to={`/app/w/${workspace.id}/deals/new`} className={buttonClass()}><Plus size={18} strokeWidth={2.5} aria-hidden="true" />Add deal</Link>
@@ -158,7 +201,16 @@ export default function Deals() {
   return (
     <div>
       <PageHeader eyebrow="// Pipeline" title="Deals"
-        actions={<div className="flex flex-wrap gap-2">{deals.length > 0 && <button type="button" onClick={exportCsv} className={buttonClass('secondary')}><Download size={18} aria-hidden="true" />Export</button>}{addButton}</div>}
+        actions={<div className="flex flex-wrap gap-2">
+          {deals.length > 0 && (
+            <div className="flex rounded-xl bg-white p-1 ring-2 ring-line" role="group" aria-label="Whose deals">
+              {([['Everyone', false], ['My deals', true]] as const).map(([label, value]) => (
+                <button key={label} type="button" aria-pressed={mine === value} onClick={() => setMine(value)}
+                  className={`rounded-lg px-4 py-2 text-sm font-bold transition-colors ${mine === value ? 'bg-ink text-white' : 'text-sub hover:text-ink'}`}>{label}</button>
+              ))}
+            </div>
+          )}
+          {deals.length > 0 && <button type="button" onClick={exportCsv} className={buttonClass('secondary')}><Download size={18} aria-hidden="true" />Export</button>}{addButton}</div>}
         subtitle={
           <span className="flex flex-wrap gap-x-6 gap-y-1 font-mono text-sm font-semibold">
             <span>OPEN <span className="text-ink">{money(sums.open, currency)}</span></span>
@@ -182,7 +234,7 @@ export default function Deals() {
           <div className="-mx-4 overflow-x-auto px-4 pb-4 sm:-mx-6 sm:px-6">
             <div className="grid auto-cols-[minmax(176px,1fr)] grid-flow-col gap-3">
               {stages.map((s) => (
-                <Column key={s.id} stage={s} deals={inStage(deals, s.id)} currency={currency} lookup={lookup} editable={editable}
+                <Column key={s.id} stage={s} deals={inStage(shown, s.id)} currency={currency} lookup={lookup} editable={editable}
                   total={sums.byStage.get(s.id) ?? { count: 0, sum: 0 }} />
               ))}
             </div>
@@ -192,7 +244,24 @@ export default function Deals() {
           </DragOverlay>
         </DndContext>
       )}
-      {editable && deals.length > 0 && <p className="mt-2 text-xs text-mute">Tip: drag a card to another column, or focus a card and press Space, then the arrow keys.</p>}
+      {editable && deals.length > 0 && <p className="mt-2 text-xs text-mute">Tip: drag a card to another column, or focus a card and press Space, then the arrow keys. Open deals with no change for {STALE_DAYS} days are marked quiet.</p>}
+
+      {askWhy && (
+        <div role="dialog" aria-labelledby="why-lost" className="fixed inset-x-4 bottom-4 z-40 mx-auto max-w-xl rounded-2xl border-2 border-line bg-white p-5 shadow-card-hover">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p id="why-lost" className="font-bold text-ink">Why was “{askWhy.title}” lost?</p>
+              <p className="mt-0.5 text-sm text-mute">Optional. The answers show up on Home, so you can spot a pattern.</p>
+            </div>
+            <button type="button" onClick={() => setAskWhy(null)} aria-label="Skip" className="rounded-lg p-1.5 text-mute hover:bg-soft hover:text-ink"><X size={18} aria-hidden="true" /></button>
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {LOST_REASONS.map((r) => (
+              <button key={r.value} type="button" onClick={() => giveReason(r.value)} className={buttonClass('secondary', 'sm')}>{r.label}</button>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -95,6 +95,8 @@ export interface Stage {
   name: string
   kind: StageKind
   position: number
+  /** M10: the chance (0–100) that a deal in this stage is won, for the weighted forecast. */
+  win_chance?: number
 }
 
 export interface Deal {
@@ -110,11 +112,37 @@ export interface Deal {
   notes: string | null
   /** When it was won or lost: set by the database, correctable by a person. Null while the deal is open. */
   closed_at?: string | null
+  /** M10: the teammate responsible for the deal. Defaults to whoever added it. */
+  owner_id?: string | null
+  /** M10: why a lost deal was lost. Only lost deals have one. */
+  lost_reason?: LostReason | null
+  /** M10: when the deal entered its current stage, kept by the database. */
+  stage_changed_at?: string
   created_at: string
   updated_at: string
 }
 
-export type DealInput = Pick<Deal, 'title' | 'value' | 'stage_id' | 'contact_id' | 'organization_id' | 'expected_close' | 'notes' | 'closed_at'>
+export type DealInput = Pick<Deal, 'title' | 'value' | 'stage_id' | 'contact_id' | 'organization_id' | 'expected_close' | 'notes' | 'closed_at' | 'owner_id' | 'lost_reason'>
+
+export type LostReason = 'price' | 'timing' | 'competitor' | 'no_reply' | 'other'
+export const LOST_REASONS: { value: LostReason; label: string }[] = [
+  { value: 'price', label: 'Price' },
+  { value: 'timing', label: 'Bad timing' },
+  { value: 'competitor', label: 'Went with someone else' },
+  { value: 'no_reply', label: 'Stopped replying' },
+  { value: 'other', label: 'Other' },
+]
+export const lostReasonLabel = (r: string | null | undefined) =>
+  LOST_REASONS.find((x) => x.value === r)?.label ?? (r === 'not_given' ? 'No reason given' : r ?? '')
+
+/** An open deal that hasn't changed for this many days is flagged as gone quiet. */
+export const STALE_DAYS = 14
+/** Whole days since the deal entered its current stage. */
+export const daysInStage = (d: Pick<Deal, 'stage_changed_at' | 'created_at'>, now = Date.now()) =>
+  Math.max(0, Math.floor((now - new Date(d.stage_changed_at ?? d.created_at).getTime()) / 86_400_000))
+/** Days since anything about the deal changed. */
+export const daysQuiet = (d: Pick<Deal, 'stage_changed_at' | 'updated_at' | 'created_at'>, now = Date.now()) =>
+  Math.max(0, Math.floor((now - Math.max(new Date(d.updated_at).getTime(), new Date(d.stage_changed_at ?? d.created_at).getTime())) / 86_400_000))
 
 export type ActivityKind = 'note' | 'call' | 'meeting' | 'email'
 export interface Activity {
@@ -176,6 +204,10 @@ export interface Report {
   open_value: number; open_count: number; won_value: number; won_count: number; lost_count: number; contacts: number
   by_stage: { name: string; kind: 'open' | 'won' | 'lost'; count: number; value: number }[]
   contacts_by_week: { week: string; count: number }[]
+  /* M10 */
+  forecast_value?: number; forecast_count?: number; stale_count?: number
+  lost_reasons?: { reason: string; count: number }[]
+  won_by_owner?: { owner: string; value: number; count: number }[]
 }
 
 /* M9: AI helpers */

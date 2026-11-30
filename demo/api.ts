@@ -4,7 +4,7 @@
  * Two windows on the same demo address stay in sync, like Supabase Realtime does for real.
  */
 import type {
-  Activity, ActivityKind, Contact, ContactInput, CustomField, Task, TaskInput, Deal, DealInput, FieldKind, Invite, InviteInfo, Member, Organization, OrganizationInput, Role, Stage, Workspace,
+  Activity, ActivityKind, Contact, ContactInput, CustomField, Task, TaskInput, Deal, DealInput, FieldKind, LostReason, Invite, InviteInfo, Member, Organization, OrganizationInput, Role, Stage, Workspace,
 } from '../src/lib/types'
 import { DEMO_USER } from './auth'
 
@@ -17,9 +17,14 @@ function seed(): Db {
     ({ id, workspace_id: WS, name, website, phone: null, notes: null, tags, created_at: now, updated_at: now })
   const c = (id: string, name: string, title: string | null, organization_id: string | null, email: string | null, tags: string[], usual = ''): Contact =>
     ({ id, workspace_id: WS, name, title, organization_id, email, phone: null, notes: null, tags, custom: usual ? { 'f-usual': usual } : {}, created_at: now, updated_at: now })
-  const stage = (i: number, name: string, kind: Stage['kind']): Stage => ({ id: `s-${i}`, workspace_id: WS, name, kind, position: i })
+  const stage = (i: number, name: string, kind: Stage['kind']): Stage => ({ id: `s-${i}`, workspace_id: WS, name, kind, position: i, win_chance: [10, 25, 60, 100, 0][i] ?? 50 })
+  const daysAgo = (n: number) => new Date(Date.now() - n * 864e5).toISOString()
+  // M10: alternate owners, and let every third deal sit long enough to show as quiet on the board
+  const age = (id: string) => { const n = Number(id.replace(/\D/g, '')) || 1; return n % 3 === 0 ? 18 : n + 1 }
   const d = (id: string, title: string, s: number, value: number, contact_id: string | null, organization_id: string | null, pos: number, expected_close: string | null = null): Deal =>
-    ({ id, workspace_id: WS, title, value, stage_id: `s-${s}`, position: pos, contact_id, organization_id, expected_close, notes: null, created_at: now, updated_at: now })
+    ({ id, workspace_id: WS, title, value, stage_id: `s-${s}`, position: pos, contact_id, organization_id, expected_close, notes: null,
+      owner_id: Number(id.replace(/\D/g, '')) % 2 ? DEMO_USER.id : 'u-ana', lost_reason: s === 4 ? 'price' : null,
+      stage_changed_at: daysAgo(age(id)), created_at: now, updated_at: daysAgo(age(id)) })
   const day = (offset: number) => { const t = new Date(Date.now() + offset * 864e5); return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(t) }
   const act = (id: string, contact_id: string, kind: ActivityKind, body: string, daysAgo: number): Activity =>
     ({ id, workspace_id: WS, contact_id, kind, body, occurred_at: new Date(Date.now() - daysAgo * 864e5).toISOString(), created_by: DEMO_USER.id, created_at: now })
@@ -74,7 +79,7 @@ function seed(): Db {
   }
 }
 
-const KEY = 'regulars-demo-db-v2'
+const KEY = 'regulars-demo-db-v3'
 const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('regulars-demo') : null
 const load = (): Db => {
   const raw = localStorage.getItem(KEY)
@@ -162,7 +167,7 @@ export async function saveDeal(wsId: string, input: DealInput, _user: string, di
   const db = load()
   let d = db.deals.find((x) => x.id === did)
   if (d) Object.assign(d, input, { updated_at: stamp() })
-  else { d = { ...input, id: id('d'), workspace_id: wsId, position: Date.now(), created_at: stamp(), updated_at: stamp() }; db.deals.push(d) }
+  else { d = { ...input, owner_id: input.owner_id ?? DEMO_USER.id, id: id('d'), workspace_id: wsId, position: Date.now(), stage_changed_at: stamp(), created_at: stamp(), updated_at: stamp() }; db.deals.push(d) }
   save(db)
   channel?.postMessage({ type: 'upsert', deal: d })
   return wait(d)
@@ -170,7 +175,18 @@ export async function saveDeal(wsId: string, input: DealInput, _user: string, di
 export async function moveDeal(did: string, stageId: string, position: number) {
   const db = load()
   const d = db.deals.find((x) => x.id === did)
-  if (d) { d.stage_id = stageId; d.position = position; d.updated_at = stamp() }
+  if (d) {
+    if (d.stage_id !== stageId) { d.stage_changed_at = stamp(); if (!stageId.endsWith('-4')) d.lost_reason = null }
+    d.stage_id = stageId; d.position = position; d.updated_at = stamp()
+  }
+  save(db)
+  if (d) channel?.postMessage({ type: 'upsert', deal: d })
+  await wait(null)
+}
+export async function setLostReason(did: string, reason: LostReason | null) {
+  const db = load()
+  const d = db.deals.find((x) => x.id === did)
+  if (d) { d.lost_reason = reason; d.updated_at = stamp() }
   save(db)
   if (d) channel?.postMessage({ type: 'upsert', deal: d })
   await wait(null)
@@ -290,6 +306,21 @@ export async function getReport(wsId: string): Promise<import('../src/lib/types'
     open_value: sum(deals.filter((d) => kindOf(d.stage_id) === 'open')), open_count: deals.filter((d) => kindOf(d.stage_id) === 'open').length,
     won_value: sum(won), won_count: won.length, lost_count: lost.length, contacts: contacts.length,
     by_stage: stages.map((s) => ({ name: s.name, kind: s.kind, count: deals.filter((d) => d.stage_id === s.id).length, value: sum(deals.filter((d) => d.stage_id === s.id)) })),
+    ...(() => {
+      const month = new Date().toISOString().slice(0, 7)
+      const due = deals.filter((d) => kindOf(d.stage_id) === 'open' && d.expected_close?.startsWith(month))
+      const chance = (sid: string) => stages.find((s) => s.id === sid)?.win_chance ?? 0
+      const quiet = deals.filter((d) => kindOf(d.stage_id) === 'open' && Date.now() - new Date(d.updated_at).getTime() >= 14 * 864e5)
+      const reasons = new Map<string, number>()
+      lost.forEach((d) => reasons.set(d.lost_reason ?? 'not_given', (reasons.get(d.lost_reason ?? 'not_given') ?? 0) + 1))
+      const owners = new Map<string, { value: number; count: number }>()
+      won.forEach((d) => { const e = db.members.find((m) => m.user_id === d.owner_id)?.email ?? 'No owner'; const o = owners.get(e) ?? { value: 0, count: 0 }; owners.set(e, { value: o.value + (d.value ?? 0), count: o.count + 1 }) })
+      return {
+        forecast_value: Math.round(due.reduce((n, d) => n + (d.value ?? 0) * chance(d.stage_id) / 100, 0)), forecast_count: due.length, stale_count: quiet.length,
+        lost_reasons: [...reasons].map(([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count),
+        won_by_owner: [...owners].map(([owner, o]) => ({ owner, ...o })).sort((a, b) => b.value - a.value),
+      }
+    })(),
     contacts_by_week: Array.from({ length: 8 }, (_, k) => {
       const wk = new Date(thisWeek); wk.setDate(wk.getDate() - 7 * (7 - k))
       return { week: iso(wk), count: k === 7 ? Math.max(1, Math.min(contacts.length, 4)) : demoWeeks[k] }
