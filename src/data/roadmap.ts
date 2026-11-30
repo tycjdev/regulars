@@ -42,7 +42,7 @@ export const MILESTONES: Milestone[] = [
   { id: 'M10', title: 'Polish', summary: 'Deal owners, forecasts and web forms like a big CRM, plus mobile, onboarding and a help center.', status: 'next',
     items: todo('Deal owner and a “My deals” switch', 'Why a deal was lost', 'Forecast: what will likely close this month', 'Days in stage and stale-deal flags', 'Saved views', 'Bulk actions on lists', 'Duplicate warning and merge contacts', 'A lead form for your own website', 'Mobile pass on every screen', 'Helpful empty states', 'Onboarding tour', 'Help page with “?” links') },
   { id: 'M11', title: 'Launch', summary: 'Self-hosting docs, monitoring, a backup kit, and opening the doors.', status: 'next',
-    items: todo('Self-hosting guide', 'Public changelog', 'Error tracking and alerts', 'Hand over a workspace and delete your account', 'Activity log kept 90 days', 'Backup kit and restore guide', 'A filmed restore drill', 'Launch day') },
+    items: todo('A product page for business owners', 'A product trailer', 'Self-hosting guide', 'Public changelog', 'Error tracking and alerts', 'Hand over a workspace and delete your account', 'Activity log kept 90 days', 'Backup kit and restore guide', 'A filmed restore drill', 'Launch day') },
 ]
 
 export const LINKS = {
