@@ -4,7 +4,7 @@
  */
 import { supabase } from './supabase'
 import { browserTimezone } from './format'
-import type { AiChat, AiQuota, AskLink, AskTurn, Billing, Plan, PlanId, Report, Subscription, Usage, Activity, ActivityKind, AuditEntry, Contact, ContactInput, Task, TaskInput, CustomField, Deal, DealInput, FieldKind, Stage, Invite, InviteInfo, Member, Organization, OrganizationInput, Role, Workspace } from './types'
+import type { AiChat, AiQuota, ChatRules, AskLink, AskTurn, Billing, Plan, PlanId, Report, Subscription, Usage, Activity, ActivityKind, AuditEntry, Contact, ContactInput, Task, TaskInput, CustomField, Deal, DealInput, FieldKind, Stage, Invite, InviteInfo, Member, Organization, OrganizationInput, Role, Workspace } from './types'
 
 /** Turn Supabase errors into plain messages people can act on. */
 function fail(error: { message: string } | null): never {
@@ -415,6 +415,13 @@ export async function getChatMessages(chatId: string): Promise<AskTurn[]> {
   const { data, error } = await supabase.from('ai_messages').select('role, text, links').eq('chat_id', chatId).order('id')
   if (error) fail(error)
   return data as AskTurn[]
+}
+
+/** How much chat history is kept: chats per person, messages per chat, days after last use (null = until deleted). */
+export async function getChatRules(): Promise<ChatRules> {
+  const { data, error } = await supabase.rpc('ai_chat_rules')
+  if (error) fail(error)
+  return data as ChatRules
 }
 
 export async function deleteChat(chatId: string): Promise<void> {

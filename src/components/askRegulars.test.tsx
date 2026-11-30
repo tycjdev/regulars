@@ -56,6 +56,16 @@ describe('Ask Regulars', () => {
     expect(screen.getByLabelText('Your question')).toHaveValue('Anything due?')
   })
 
+  it('a full chat offers to start a new one', async () => {
+    const onNewChat = vi.fn()
+    api.getChatMessages.mockResolvedValue([])
+    api.aiAsk.mockRejectedValue(new Error('This chat is full. Start a new chat to keep going.'))
+    render(<MemoryRouter><AskRegulars workspaceId="w1" chatId="c1" onSaved={onSaved} onNewChat={onNewChat} /></MemoryRouter>)
+    await userEvent.type(await screen.findByLabelText('Your question'), 'One more?{Enter}')
+    await userEvent.click(await screen.findByRole('button', { name: 'Start a new chat' }))
+    expect(onNewChat).toHaveBeenCalled()
+  })
+
   it('is switched off when today\'s requests are used up', async () => {
     api.getAiQuota.mockResolvedValue(quota(0))
     show()

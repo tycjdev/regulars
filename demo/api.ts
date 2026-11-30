@@ -336,6 +336,7 @@ const loadChats = (): DemoChat[] => JSON.parse(localStorage.getItem(CHATS) ?? '[
 const saveChats = (c: DemoChat[]) => localStorage.setItem(CHATS, JSON.stringify(c))
 export const listChats = async () => wait(loadChats().map(({ id, title, updated_at }) => ({ id, title, updated_at })).sort((a, b) => b.updated_at.localeCompare(a.updated_at)))
 export const getChatMessages = async (chatId: string) => wait(loadChats().find((c) => c.id === chatId)?.messages ?? [])
+export const getChatRules = async () => wait({ chats: 10, messages: 50, days: 10 })
 export const deleteChat = async (chatId: string) => { saveChats(loadChats().filter((c) => c.id !== chatId)); return wait(undefined) }
 export async function aiAsk(wsId: string, chatId: string | null, question: string) {
   const db = load()
@@ -351,7 +352,11 @@ export async function aiAsk(wsId: string, chatId: string | null, question: strin
   const links = [ana, maya, leo].filter((c) => c && answer.includes(c.name)).map((c) => ({ kind: 'contact' as const, id: c!.id, name: c!.name }))
   const chats = loadChats()
   let chat = chatId ? chats.find((c) => c.id === chatId) : undefined
-  if (!chat) { chat = { id: `chat-${Date.now()}`, title: question.slice(0, 80), updated_at: '', messages: [] }; chats.push(chat) }
+  if (!chat) {
+    chat = { id: `chat-${Date.now()}`, title: question.slice(0, 80), updated_at: '', messages: [] }
+    chats.sort((a, b) => b.updated_at.localeCompare(a.updated_at)).splice(9)   // keeps the 10 most recent, like the database
+    chats.push(chat)
+  }
   chat.messages.push({ role: 'user', text: question }, { role: 'assistant', text: answer, links })
   chat.updated_at = new Date().toISOString()
   saveChats(chats)

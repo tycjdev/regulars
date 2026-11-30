@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { MessageSquare, Plus, Trash2 } from 'lucide-react'
 import { useWorkspace } from './WorkspaceLayout'
-import { deleteChat, listChats } from '../../lib/api'
-import type { AiChat } from '../../lib/types'
+import { deleteChat, getChatRules, listChats } from '../../lib/api'
+import type { AiChat, ChatRules } from '../../lib/types'
 import { Alert, Button, PageHeader, messageOf } from '../../components/ui'
 import { AskRegulars } from '../../components/AskRegulars'
 import { shortDate } from '../../lib/format'
@@ -16,6 +16,8 @@ export default function Ask() {
   const [chats, setChats] = useState<AiChat[] | null>(null)
   const [confirming, setConfirming] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [rules, setRules] = useState<ChatRules | null>(null)
+  useEffect(() => { getChatRules().then(setRules).catch(() => setRules(null)) }, [])
 
   const refresh = useCallback(() => listChats(workspace.id).then(setChats).catch((e) => setError(messageOf(e))), [workspace.id])
   useEffect(() => { refresh() }, [refresh])
@@ -32,7 +34,7 @@ export default function Ask() {
 
   const list = (
     <nav aria-label="Your chats" className="space-y-1">
-      {chats?.length === 0 && <p className="px-3 py-2 text-sm text-mute">No saved chats yet. Your questions will be kept here until you delete them.</p>}
+      {chats?.length === 0 && <p className="px-3 py-2 text-sm text-mute">No saved chats yet. Your questions will be kept here.</p>}
       {chats?.map((c) => (
         <div key={c.id} className={`group flex items-center gap-1 rounded-xl ${c.id === chatId ? 'bg-brand-tint' : 'hover:bg-ink/5'}`}>
           {confirming === c.id ? (
@@ -56,6 +58,11 @@ export default function Ask() {
           )}
         </div>
       ))}
+      {rules && (
+        <p className="px-3 pb-1 pt-3 text-xs leading-relaxed text-mute">
+          Keeps your {rules.chats} most recent chats{rules.days ? `, for ${rules.days} days after you last use each one` : ''}. Each chat holds {rules.messages / 2} questions.
+        </p>
+      )}
     </nav>
   )
 
@@ -76,7 +83,7 @@ export default function Ask() {
           </summary>
           <div className="mt-2">{list}</div>
         </details>
-        <AskRegulars workspaceId={workspace.id} chatId={chatId} onSaved={(id) => { open(id); refresh() }} />
+        <AskRegulars workspaceId={workspace.id} chatId={chatId} onSaved={(id) => { open(id); refresh() }} onNewChat={() => open(null)} />
       </div>
     </div>
   )

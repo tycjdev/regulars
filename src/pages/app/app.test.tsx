@@ -5,7 +5,7 @@ import type { Invite, InviteInfo, Member, Workspace } from '../../lib/types'
 
 // The pages talk to Supabase through lib/api and lib/auth; tests swap both for fakes.
 const api = vi.hoisted(() => ({
-  getAiQuota: vi.fn(async () => ({ used: 2, limit: 10, left: 8 })), aiSummary: vi.fn(), aiDraft: vi.fn(), aiAsk: vi.fn(), listChats: vi.fn(async () => []), getChatMessages: vi.fn(async () => []), deleteChat: vi.fn(),
+  getAiQuota: vi.fn(async () => ({ used: 2, limit: 10, left: 8 })), aiSummary: vi.fn(), aiDraft: vi.fn(), aiAsk: vi.fn(), listChats: vi.fn(async () => []), getChatMessages: vi.fn(async () => []), deleteChat: vi.fn(), getChatRules: vi.fn(async () => ({ chats: 10, messages: 50, days: 10 })),
   listWorkspaces: vi.fn(),
   createWorkspace: vi.fn(),
   listMembers: vi.fn(),

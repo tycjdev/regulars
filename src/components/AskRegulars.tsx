@@ -17,7 +17,7 @@ const EXAMPLES = [
  * One "Ask Regulars" conversation. The AI answers using read-only lookups that run with your own rights; it can't
  * change anything. Each question and answer is saved to your chat (only you can see it) until you delete the chat.
  */
-export function AskRegulars({ workspaceId, chatId, onSaved }: { workspaceId: string; chatId: string | null; onSaved: (chatId: string) => void }) {
+export function AskRegulars({ workspaceId, chatId, onSaved, onNewChat }: { workspaceId: string; chatId: string | null; onSaved: (chatId: string) => void; onNewChat?: () => void }) {
   const [quota, setQuota] = useQuota(workspaceId)
   const [turns, setTurns] = useState<AskTurn[]>([])
   const [loading, setLoading] = useState(false)
@@ -105,6 +105,9 @@ export function AskRegulars({ workspaceId, chatId, onSaved }: { workspaceId: str
 
       <div className="mt-5 space-y-3">
         {error && <Alert>{error}</Alert>}
+        {error?.startsWith('This chat is full') && onNewChat && (
+          <Button type="button" size="sm" onClick={() => { setText(''); onNewChat() }}>Start a new chat</Button>
+        )}
         {empty && !error && <Alert tone="info">You’ve used today’s AI requests. They reset at midnight in your workspace’s timezone.</Alert>}
         <form onSubmit={(e) => ask(text, e)} className="flex items-center gap-2">
           <label htmlFor="ask-input" className="sr-only">Your question</label>

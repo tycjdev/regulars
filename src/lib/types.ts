@@ -203,3 +203,9 @@ export interface AskLink {
   id: string
   name: string
 }
+
+export interface ChatRules {
+  chats: number
+  messages: number
+  days: number | null
+}

@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import type { AuditEntry, Member, Workspace } from '../../lib/types'
 
 const api = vi.hoisted(() => ({
-  getAiQuota: vi.fn(async () => ({ used: 2, limit: 10, left: 8 })), aiSummary: vi.fn(), aiDraft: vi.fn(), aiAsk: vi.fn(), listChats: vi.fn(async () => []), getChatMessages: vi.fn(async () => []), deleteChat: vi.fn(),
+  getAiQuota: vi.fn(async () => ({ used: 2, limit: 10, left: 8 })), aiSummary: vi.fn(), aiDraft: vi.fn(), aiAsk: vi.fn(), listChats: vi.fn(async () => []), getChatMessages: vi.fn(async () => []), deleteChat: vi.fn(), getChatRules: vi.fn(async () => ({ chats: 10, messages: 50, days: 10 })),
   listWorkspaces: vi.fn(),
   listMembers: vi.fn(),
   listAudit: vi.fn(),

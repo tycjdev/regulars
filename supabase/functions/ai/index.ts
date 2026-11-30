@@ -174,12 +174,18 @@ Deno.serve(async (req) => {
       const { data: chat } = await admin.from('ai_chats').select('id').eq('id', body.chat_id).eq('workspace_id', ws).eq('user_id', me).maybeSingle()
       if (!chat) return reply({ error: 'That chat was not found. Start a new one.' }, 404)
       chatId = chat.id
+      // A full chat takes no more questions: say so before spending anything on the AI.
+      const [{ count }, { data: rules }] = await Promise.all([
+        admin.from('ai_messages').select('id', { count: 'exact', head: true }).eq('chat_id', chatId),
+        admin.rpc('ai_chat_rules'),
+      ])
+      if ((count ?? 0) + 2 > ((rules as { messages?: number } | null)?.messages ?? 50)) {
+        return reply({ error: 'This chat is full. Start a new chat to keep going.', full: true }, 409)
+      }
       const { data: msgs } = await admin.from('ai_messages').select('role, text').eq('chat_id', chatId).order('id', { ascending: false }).limit(MAX_TURNS)
       previous = ((msgs ?? []) as { role: 'user' | 'assistant'; text: string }[]).reverse()
-    } else {
-      const { count } = await admin.from('ai_chats').select('id', { count: 'exact', head: true }).eq('workspace_id', ws).eq('user_id', me)
-      if ((count ?? 0) >= 100) return reply({ error: 'You have 100 saved chats in this workspace. Delete a few to start a new one.' }, 409)
     }
+    // A new chat needs no check: when someone is at their limit, the database replaces their oldest chat.
     history = cleanHistory([...previous, { role: 'user', text: question }]) ?? [{ role: 'user', text: question }]
   } else {
     const facts = await contactFacts(asUser, ws, workspace, today, body.contact_id ?? '')

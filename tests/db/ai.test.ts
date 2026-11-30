@@ -104,9 +104,38 @@ describe('saved AI chats', () => {
     expect(await one('select count(*)::int as n from public.ai_messages where chat_id = $1', [mine])).toEqual({ n: 0 })
   })
 
-  it('a person keeps up to 100 chats per workspace', async () => {
-    await db.query("insert into public.ai_chats (workspace_id, user_id, title) select $1, $2, 'q' || g from generate_series(1, 100) g", [cafe, MAYA])
-    await expect(chat(cafe, MAYA)).rejects.toThrow(/100 saved chats/)
+  it('keeps each person’s 10 most recent chats: a new one replaces the oldest', async () => {
+    await db.query("insert into public.ai_chats (workspace_id, user_id, title, updated_at) select $1, $2, 'q' || g, now() - make_interval(hours => 20 - g) from generate_series(1, 10) g", [cafe, MAYA])
+    await chat(cafe, MAYA, 'The newest')
+    const titles = (await rows('select title from public.ai_chats where user_id = $1 order by updated_at', [MAYA])).map((r) => r.title)
+    expect(titles).toHaveLength(10)
+    expect(titles).not.toContain('q1')          // the oldest went
+    expect(titles[titles.length - 1]).toBe('The newest')
+    await chat(cafe, LEO, 'Leo is not affected')
+    expect(await one('select count(*)::int as n from public.ai_chats where user_id = $1', [MAYA])).toEqual({ n: 10 })
+  })
+
+  it('a chat holds at most 50 messages (25 questions)', async () => {
+    const c = await chat(cafe, MAYA)
+    await db.query("insert into public.ai_messages (chat_id, role, text) select $1, case when g % 2 = 1 then 'user' else 'assistant' end, 'm' || g from generate_series(1, 50) g", [c])
+    await expect(db.query("insert into public.ai_messages (chat_id, role, text) values ($1, 'user', 'one more')", [c])).rejects.toThrow(/This chat is full/)
+  })
+
+  it('every night, chats unused for 10 days are deleted; with no limit set, nothing is', async () => {
+    const old = await chat(cafe, MAYA, 'Old')
+    await chat(cafe, MAYA, 'Recent')
+    await db.query("update public.ai_chats set updated_at = now() - interval '11 days' where id = $1", [old])
+    expect(await one('select public.clean_old_ai_chats() as n')).toEqual({ n: 1 })
+    expect((await rows('select title from public.ai_chats')).map((r) => r.title)).toEqual(['Recent'])
+    await db.query("update public.ai_chats set updated_at = now() - interval '400 days'")
+    await db.query('update public.ai_settings set chat_days = null')
+    expect(await one('select public.clean_old_ai_chats() as n')).toEqual({ n: 0 })
+  })
+
+  it('anyone signed in can read the rules, nobody can change them', async () => {
+    expect(await as(db, MAYA, async () => (await one('select public.ai_chat_rules() as r')).r)).toEqual({ chats: 10, messages: 50, days: 10 })
+    await expect(as(db, MAYA, () => rows('update public.ai_settings set chats_per_person = 999'))).rejects.toThrow(/permission denied/)
+    await expect(as(db, MAYA, () => rows('select public.clean_old_ai_chats()'))).rejects.toThrow(/permission denied/)
   })
 
   it('a question is one AI request, the same as any other', async () => {
