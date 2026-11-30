@@ -19,7 +19,8 @@ export const MILESTONES: Milestone[] = [
   { id: 'M7', title: 'Billing', summary: 'Free and Pro plans, $9 per user, with Paddle checkout.', status: 'done' },
   { id: 'M8', title: 'Reports & dashboard', summary: 'Pipeline value, win rate, and how the business is doing.', status: 'done' },
   { id: 'M9', title: 'AI helpers', summary: 'Summarize a customer, draft a follow-up, see who to call today.', status: 'now' },
-  { id: 'M10', title: 'Polish & launch', summary: 'Mobile, onboarding, docs, and opening the doors.', status: 'next' },
+  { id: 'M10', title: 'Polish', summary: 'Deal owners, forecasts and web forms like a big CRM, plus mobile, onboarding and a help center.', status: 'next' },
+  { id: 'M11', title: 'Launch', summary: 'Self-hosting docs, monitoring, a backup kit, and opening the doors.', status: 'next' },
 ]
 
 export const LINKS = {

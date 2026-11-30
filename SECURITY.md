@@ -22,6 +22,6 @@ Found a problem? Email **hello@tycj.dev**. Please don't open a public issue for 
 
 ## Known limits and next steps
 
-- Ownership transfer and account deletion are not built yet (planned for M10).
+- Ownership transfer and account deletion are not built yet (planned for M11).
 - Leaked-password checking needs Supabase's paid plan; revisit at launch.
-- Error tracking and alerting come with M10's monitoring work.
+- Error tracking and alerting come with M11's monitoring work.

@@ -22,7 +22,8 @@ Every milestone is explained simply on the [TYCJ YouTube channel](https://www.yo
 | M7 | Billing (Free and Pro, $9 per user, Paddle) | ✅ Done |
 | M8 | Reports & dashboard (pipeline, wins, win rate, deals by stage, new contacts) | ✅ Done |
 | M9 | AI helpers | ⏳ Next |
-| M10 | Polish & launch | |
+| M10 | Polish: deal owners, forecasts, lost reasons, web-to-lead form, mobile, onboarding, help center | |
+| M11 | Launch: self-hosting docs, monitoring, backup kit | |
 
 ▶ Episode 1 (M0–M3): https://youtu.be/BDO4pfKwZxk
 

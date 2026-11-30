@@ -35,8 +35,8 @@ describe('Regulars landing page', () => {
 })
 
 describe('roadmap data', () => {
-  it('has unique ids M0 to M10 and starts with M0 done', () => {
-    expect(MILESTONES.map((m) => m.id)).toEqual(Array.from({ length: 11 }, (_, i) => `M${i}`))
+  it('has unique ids M0 to M11 and starts with M0 done', () => {
+    expect(MILESTONES.map((m) => m.id)).toEqual(Array.from({ length: 12 }, (_, i) => `M${i}`))
     expect(MILESTONES[0].status).toBe('done')
   })
 })
