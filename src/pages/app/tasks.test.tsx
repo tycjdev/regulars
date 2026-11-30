@@ -5,6 +5,7 @@ import type { Activity, Contact, Member, Task, Workspace } from '../../lib/types
 import { dueLabel, groupTasks, todayIn } from '../../lib/tasks'
 
 const api = vi.hoisted(() => ({
+  getAiQuota: vi.fn(async () => ({ used: 2, limit: 10, left: 8 })), aiSummary: vi.fn(), aiDraft: vi.fn(), aiCallList: vi.fn(),
   listWorkspaces: vi.fn(),
   listMembers: vi.fn(),
   listTasks: vi.fn(),

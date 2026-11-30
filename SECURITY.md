@@ -20,6 +20,13 @@ Found a problem? Email **hello@tycj.dev**. Please don't open a public issue for 
 | A09 | Security logging and monitoring failures | An audit log written by database triggers records who added, changed or deleted what. Owners and admins can read it; nobody (not even them) can edit or erase it through the app. | `audit_roles.test.ts`, the Activity page |
 | A10 | Server-side request forgery | The app never fetches a URL a user typed. The only outbound request from the server side is the reminder email to Resend's fixed address. | `20261202000001_m4_reminder_sender.sql` |
 
+## AI helpers (M9)
+
+- **Cost can't run away.** Every AI request is reserved in the database first (`ai_take`): each workspace has a daily allowance from its plan (Free 10, Pro 50), the whole app has a daily ceiling (300), and one switch (`ai_settings.enabled`) turns AI off for everyone. The Anthropic account is prepaid with auto-reload off, so an empty balance stops AI instead of billing more. Each request sends at most the latest 30 timeline entries and asks for at most 1,500 tokens back.
+- **The AI only sees what you can see.** The edge function reads the data with the caller's own rights, so row level security applies exactly as in the app.
+- **Notes can't give the AI orders.** CRM text goes to the model inside `<crm_data>` tags as JSON, with an instruction to treat it as information only. The AI has no tools and can't change data; its answers are shown to the person who asked, marked as AI-written. The call list only keeps people who were in the data sent.
+- **The API key stays on the server** (a Supabase secret), never in the browser.
+
 ## Known limits and next steps
 
 - Ownership transfer and account deletion are not built yet (planned for M11).

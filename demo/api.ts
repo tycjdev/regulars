@@ -264,8 +264,8 @@ export const getBilling = async (): Promise<import('../src/lib/types').Billing> 
 export const syncSeats = async () => wait(undefined)
 export async function openBillingPortal(): Promise<string> { throw new Error('Billing is not available in the demo.') }
 const DEMO_PLANS: import('../src/lib/types').Plan[] = [
-  { id: 'free', name: 'Free', contacts: 100, companies: 50, deals: 100, tasks: 200, activities: 500, fields: 5, invites: 10, owned_workspaces: 2 },
-  { id: 'pro', name: 'Pro', contacts: 500, companies: 200, deals: 500, tasks: 1000, activities: 2000, fields: 20, invites: 50, owned_workspaces: 2 },
+  { id: 'free', name: 'Free', contacts: 100, companies: 50, deals: 100, tasks: 200, activities: 500, fields: 5, invites: 10, owned_workspaces: 2, ai_per_day: 10 },
+  { id: 'pro', name: 'Pro', contacts: 500, companies: 200, deals: 500, tasks: 1000, activities: 2000, fields: 20, invites: 50, owned_workspaces: 2, ai_per_day: 50 },
 ]
 export const listPlans = async () => wait(DEMO_PLANS)
 export async function getUsage(wsId: string) {
@@ -295,4 +295,48 @@ export async function getReport(wsId: string): Promise<import('../src/lib/types'
       return { week: iso(wk), count: k === 7 ? Math.max(1, Math.min(contacts.length, 4)) : demoWeeks[k] }
     }),
   })
+}
+
+/* M9: AI helpers. Written answers for filming: no AI is called and nothing is spent. */
+const aiWait = <T,>(v: T) => new Promise<T>((r) => setTimeout(() => r(v), 1400))
+let aiUsed = 0
+const aiQuotaNow = () => { const limit = localStorage.getItem('regulars-demo-plan') === 'pro' ? 50 : 10; return { used: aiUsed, limit, left: Math.max(limit - aiUsed, 0) } }
+const spend = () => { aiUsed += 1; return aiQuotaNow() }
+export const getAiQuota = async () => wait(aiQuotaNow())
+export async function aiSummary(_ws: string, contactId: string) {
+  const c = load().contacts.find((x) => x.id === contactId)
+  const first = c?.name.split(' ')[0] ?? 'They'
+  return aiWait({ quota: spend(), text: [
+    `• ${c?.name ?? 'This contact'}${c?.title ? `, ${c.title}` : ''}: a regular since October, usually orders on Mondays.`,
+    `• ${c?.notes ? `Their usual: ${c.notes}.` : 'No usual order saved yet.'}`,
+    '• One open deal is waiting on a proposal; the last call went well.',
+    `• ${first} asked about a tasting for the team.`,
+    'Next step: send the price list and offer a tasting this week.',
+  ].join('\n') })
+}
+export async function aiDraft(_ws: string, contactId: string, goal: string) {
+  const c = load().contacts.find((x) => x.id === contactId)
+  const first = c?.name.replace(/^Dr\. /, '').split(' ')[0] ?? 'there'
+  const aim = goal.trim().replace(/[.!]$/, '')
+  const body = [
+    `Hi ${first},`,
+    '',
+    `Thanks again for your time last week. ${aim ? `I wanted to follow up on ${aim}.` : 'I wanted to check in on how everything is going.'} If it helps, we can bring a small tasting for your team so everyone can pick their favourite.`,
+    '',
+    'Would Thursday morning work?',
+    '',
+    'Warm regards,',
+    'The Corner Café',
+  ].join('\n')
+  return aiWait({ quota: spend(), subject: aim ? `Quick follow-up: ${aim.slice(0, 60)}` : 'Following up from The Corner Café', body })
+}
+export async function aiCallList(wsId: string) {
+  const db = load()
+  const byName = (n: string) => db.contacts.find((x) => x.workspace_id === wsId && x.name === n)
+  const picks = [
+    ['Ana Santos', 'The office coffee proposal closes next week and you haven’t spoken since the tasting.'],
+    ['Maya Reyes', 'Sunrise Hotel’s breakfast deal has been in Contacted for 12 days; a quick call keeps it warm.'],
+    ['Leo Cruz', 'His bulk beans proposal is waiting, and a follow-up task is overdue.'],
+  ].flatMap(([n, reason]) => { const c = byName(n); return c ? [{ id: c.id, name: c.name, company: db.orgs.find((o) => o.id === c.organization_id)?.name ?? null, reason }] : [] })
+  return aiWait({ picks, quota: spend() })
 }

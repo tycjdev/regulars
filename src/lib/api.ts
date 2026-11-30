@@ -4,7 +4,7 @@
  */
 import { supabase } from './supabase'
 import { browserTimezone } from './format'
-import type { Billing, Plan, PlanId, Report, Subscription, Usage, Activity, ActivityKind, AuditEntry, Contact, ContactInput, Task, TaskInput, CustomField, Deal, DealInput, FieldKind, Stage, Invite, InviteInfo, Member, Organization, OrganizationInput, Role, Workspace } from './types'
+import type { AiQuota, CallPick, Billing, Plan, PlanId, Report, Subscription, Usage, Activity, ActivityKind, AuditEntry, Contact, ContactInput, Task, TaskInput, CustomField, Deal, DealInput, FieldKind, Stage, Invite, InviteInfo, Member, Organization, OrganizationInput, Role, Workspace } from './types'
 
 /** Turn Supabase errors into plain messages people can act on. */
 function fail(error: { message: string } | null): never {
@@ -370,4 +370,34 @@ export async function getReport(workspaceId: string): Promise<Report> {
   // Postgres sends sums as numeric; make sure the charts get plain numbers.
   return { ...r, open_value: Number(r.open_value), won_value: Number(r.won_value),
     by_stage: r.by_stage.map((s) => ({ ...s, value: Number(s.value), count: Number(s.count) })) }
+}
+
+/* ---------------------------------------------------------------- M9: AI helpers */
+
+async function aiAction<T>(body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.functions.invoke('ai', { body })
+  if (error) {
+    const res = await (error as { context?: Response }).context?.json?.().catch(() => null)
+    throw new Error(res?.error ?? 'AI helpers are resting for now. Please try again later.')
+  }
+  return data as T
+}
+
+/** How many AI requests this workspace has left today. */
+export async function getAiQuota(workspaceId: string): Promise<AiQuota> {
+  const { data, error } = await supabase.rpc('ai_quota', { ws: workspaceId })
+  if (error) fail(error)
+  return data as AiQuota
+}
+
+export function aiSummary(workspaceId: string, contactId: string) {
+  return aiAction<{ text: string; quota: AiQuota }>({ action: 'summary', workspace_id: workspaceId, contact_id: contactId })
+}
+
+export function aiDraft(workspaceId: string, contactId: string, goal: string) {
+  return aiAction<{ subject: string; body: string; quota: AiQuota }>({ action: 'draft', workspace_id: workspaceId, contact_id: contactId, goal })
+}
+
+export function aiCallList(workspaceId: string) {
+  return aiAction<{ picks: CallPick[]; note?: string; quota?: AiQuota }>({ action: 'call_list', workspace_id: workspaceId })
 }

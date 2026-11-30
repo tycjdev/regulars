@@ -168,7 +168,7 @@ export interface Subscription {
 }
 export interface Billing { plan: PlanId; subscription: Subscription | null }
 
-export interface Plan { id: PlanId; name: string; contacts: number; companies: number; deals: number; tasks: number; activities: number; fields: number; invites: number; owned_workspaces: number }
+export interface Plan { id: PlanId; name: string; contacts: number; companies: number; deals: number; tasks: number; activities: number; fields: number; invites: number; owned_workspaces: number; ai_per_day: number }
 export interface Usage { contacts: number; companies: number; deals: number }
 
 /* M8: reports */
@@ -176,4 +176,18 @@ export interface Report {
   open_value: number; open_count: number; won_value: number; won_count: number; lost_count: number; contacts: number
   by_stage: { name: string; kind: 'open' | 'won' | 'lost'; count: number; value: number }[]
   contacts_by_week: { week: string; count: number }[]
+}
+
+/* M9: AI helpers */
+export interface AiQuota {
+  used: number
+  limit: number
+  left: number
+}
+
+export interface CallPick {
+  id: string
+  name: string
+  company: string | null
+  reason: string
 }

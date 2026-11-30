@@ -7,6 +7,7 @@ import { canEdit, type Contact, type ContactInput, type CustomField, type Organi
 import { Alert, Button, EmptyState, SelectField, Spinner, TagInput, TextArea, TextField, messageOf } from '../../components/ui'
 import { useWorkspace } from './WorkspaceLayout'
 import { ContactTimeline } from '../../components/ContactTimeline'
+import { AiAssist } from '../../components/AiAssist'
 import { shortDate } from '../../lib/format'
 
 const EMPTY: ContactInput = { name: '', email: null, phone: null, title: null, organization_id: null, notes: null, tags: [], custom: {} }
@@ -104,6 +105,8 @@ export default function ContactEdit() {
           <p className="font-mono text-xs font-semibold text-mute">ADDED {shortDate(contact.created_at).toUpperCase()} · UPDATED {shortDate(contact.updated_at).toUpperCase()}</p>
         )}
       </header>
+
+      {contact && <AiAssist workspaceId={workspace.id} contactId={contact.id} contactName={contact.name} email={contact.email} />}
 
       {!editor && <div className="mb-6"><Alert tone="info">You’re a viewer in this workspace, so you can look but not change anything.</Alert></div>}
 

@@ -8,8 +8,8 @@ import { Alert, Button, Chip, PageHeader, Spinner, messageOf } from '../../compo
 import { useWorkspace } from './WorkspaceLayout'
 
 const n = (x: number) => x.toLocaleString()
-const freeList = (p: Plan) => [`Up to ${n(p.contacts)} contacts`, `${n(p.companies)} companies and ${n(p.deals)} deals`, `${p.fields} custom fields`, 'Every feature: tasks, morning email, search, import, roles, activity log']
-const proList = (p: Plan) => [`Up to ${n(p.contacts)} contacts`, `${n(p.companies)} companies and ${n(p.deals)} deals`, `${p.fields} custom fields`, 'Everything in Free']
+const freeList = (p: Plan) => [`Up to ${n(p.contacts)} contacts`, `${n(p.companies)} companies and ${n(p.deals)} deals`, `${p.fields} custom fields`, `${p.ai_per_day} AI requests a day`, 'Every feature: tasks, morning email, search, import, roles, activity log']
+const proList = (p: Plan) => [`Up to ${n(p.contacts)} contacts`, `${n(p.companies)} companies and ${n(p.deals)} deals`, `${p.fields} custom fields`, `${p.ai_per_day} AI requests a day`, 'Everything in Free']
 
 /** One line of "how much of the plan is used". Amber from 80%, red when full. */
 function UsageBar({ label, used, cap }: { label: string; used: number; cap: number }) {
