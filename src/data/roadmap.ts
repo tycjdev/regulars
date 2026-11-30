@@ -47,6 +47,7 @@ export const MILESTONES: Milestone[] = [
 
 export const LINKS = {
   youtube: 'https://www.youtube.com/@tycjdev',
+  episode1: 'https://youtu.be/BDO4pfKwZxk',
   site: 'https://tycj.dev',
   github: 'https://github.com/tycjdev/regulars',
   kofi: 'https://ko-fi.com/tycjdev',

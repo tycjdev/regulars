@@ -73,13 +73,21 @@ describe('the hero tour video', () => {
     expect(screen.getByLabelText('Regulars in one minute: a product tour')).toBe(v)
   })
 
-  it('"Watch the 1-minute tour" restarts it with sound and controls', async () => {
+  it('"Play with sound" restarts it with sound and controls', async () => {
     const { container } = render(<MemoryRouter><Landing /></MemoryRouter>)
-    await userEvent.click(screen.getByRole('button', { name: /Watch the 1-minute tour/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Play with sound' }))
     const v = container.querySelector('video')!
     expect(v.muted).toBe(false)
     expect(v.controls).toBe(true)
     expect(screen.queryByRole('button', { name: 'Play with sound' })).not.toBeInTheDocument()
+  })
+
+  it('the hero offers "Watch how it’s built" (episode 1) first, then "Try it free"', () => {
+    render(<MemoryRouter><Landing /></MemoryRouter>)
+    const watch = screen.getByRole('link', { name: /Watch how it’s built/ })
+    expect(watch).toHaveAttribute('href', LINKS.episode1)
+    const free = screen.getAllByRole('link', { name: /Try it free/ })[0]
+    expect(watch.compareDocumentPosition(free) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('only one "Try it free" button at the top of the page', () => {

@@ -1,9 +1,9 @@
-import { Contact, SquareKanban, BellRing, ShieldCheck, FileSpreadsheet, Sparkles, Globe, Check, ArrowRight, ChevronDown, Play } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { Contact, SquareKanban, BellRing, ShieldCheck, FileSpreadsheet, Sparkles, Globe, Check, ArrowRight, ChevronDown } from 'lucide-react'
+import { useEffect } from 'react'
 import { Link } from 'react-router'
 import { Github, Youtube } from '../components/BrandIcons'
 import { Logo } from '../components/Logo'
-import { HeroVideo, type HeroVideoHandle } from '../components/HeroVideo'
+import { HeroVideo } from '../components/HeroVideo'
 import { MILESTONES, LINKS } from '../data/roadmap'
 
 const FEATURES = [
@@ -39,7 +39,6 @@ const BTN = 'inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 
 export default function Landing() {
   const done = MILESTONES.filter((m) => m.status === 'done').length
   const pct = Math.round((done / MILESTONES.length) * 100)
-  const tour = useRef<HeroVideoHandle>(null)
   // A link like crm.tycj.dev/#m10 opens that milestone's checklist and scrolls to it.
   useEffect(() => {
     const id = window.location.hash.slice(1)
@@ -88,16 +87,13 @@ export default function Landing() {
                 A simple CRM for small businesses: your customers, your deals and your follow-ups in one place. No 200-page manual.
               </p>
               <div className="mt-9 flex flex-wrap gap-3">
+                <ExternalLink href={LINKS.episode1} className={`${BTN} border-2 border-white/20 text-white hover:border-white/50 focus-visible:ring-white/30`}>
+                  <Youtube size={18} /> Watch how it&rsquo;s built
+                </ExternalLink>
                 <Link to="/signup" className={`${BTN} bg-brand text-white hover:bg-brand-dark focus-visible:ring-brand/40`}>
                   Try it free <ArrowRight size={18} aria-hidden="true" />
                 </Link>
-                <button type="button" onClick={() => tour.current?.playWithSound()} className={`${BTN} border-2 border-white/20 text-white hover:border-white/50 focus-visible:ring-white/30`}>
-                  <Play size={18} aria-hidden="true" /> Watch the 1-minute tour
-                </button>
               </div>
-              <ExternalLink href={LINKS.youtube} className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-white/60 hover:text-white">
-                <Youtube size={16} /> Watch it being built, one episode at a time
-              </ExternalLink>
               <div className="mt-10 max-w-sm">
                 <p className="font-mono text-xs font-semibold text-white/60">
                   BUILT IN PUBLIC · <span className="text-white">{done} of {MILESTONES.length} milestones done</span>
@@ -107,7 +103,7 @@ export default function Landing() {
                 </div>
               </div>
             </div>
-            <HeroVideo ref={tour} />
+            <HeroVideo />
           </section>
         </main>
       </div>
