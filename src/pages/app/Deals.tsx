@@ -90,7 +90,6 @@ function DealCard({ deal, currency, lookup, editable }: { deal: Deal; currency: 
 
 function Column({ stage, deals, currency, lookup, editable, total }:
   { stage: Stage; deals: Deal[]; currency: string; lookup: Lookup; editable: boolean; total: { count: number; sum: number } }) {
-  const { workspace } = useWorkspace()
   const { setNodeRef, isOver } = useDroppable({ id: `stage:${stage.id}` })
   return (
     <section aria-label={stage.name} className={`flex min-w-0 flex-col rounded-[20px] border-2 p-2.5 transition-colors ${isOver ? 'border-brand/40 bg-brand-tint' : 'border-transparent bg-white/70'}`}>
@@ -105,11 +104,6 @@ function Column({ stage, deals, currency, lookup, editable, total }:
         {deals.map((d) => <DealCard key={d.id} deal={d} currency={currency} lookup={lookup} editable={editable} />)}
         {deals.length === 0 && <li className="rounded-[14px] border-2 border-dashed border-ink/10 px-3 py-6 text-center text-xs text-mute">Drop a deal here</li>}
       </ul>
-      {editable && stage.kind === 'open' && (
-        <Link to={`/app/w/${workspace.id}/deals/new?stage=${stage.id}`} className="mt-1 flex items-center justify-center gap-1.5 rounded-xl py-2 text-sm font-semibold text-mute hover:bg-white hover:text-brand">
-          <Plus size={16} aria-hidden="true" />Add deal
-        </Link>
-      )}
     </section>
   )
 }
@@ -200,8 +194,16 @@ export default function Deals() {
 
   return (
     <div>
-      <PageHeader eyebrow="// Pipeline" title="Deals"
-        actions={<div className="flex flex-wrap gap-2">
+      <PageHeader eyebrow="// Pipeline" title="Deals" />
+
+      {/* The toolbar stays in view while you scroll a long board. On phones it wraps tall, so there it scrolls with the page; on tablets it sits under the pinned menu bar. */}
+      <div className="z-20 -mx-4 mb-6 sm:sticky sm:top-[58px] flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-b-2 border-line bg-soft/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 lg:top-0 lg:-mx-10 lg:px-10 xl:-mx-12 xl:px-12">
+        <span className="flex flex-wrap gap-x-6 gap-y-1 font-mono text-sm font-semibold text-sub">
+          <span>OPEN <span className="text-ink">{money(sums.open, currency)}</span></span>
+          <span>WON <span className="text-won">{money(sums.won, currency)}</span></span>
+          <span className="text-mute">{currency}</span>
+        </span>
+        <div className="flex flex-wrap gap-2">
           {deals.length > 0 && (
             <div className="flex rounded-xl bg-white p-1 ring-2 ring-line" role="group" aria-label="Whose deals">
               {([['Everyone', false], ['My deals', true]] as const).map(([label, value]) => (
@@ -210,14 +212,9 @@ export default function Deals() {
               ))}
             </div>
           )}
-          {deals.length > 0 && <button type="button" onClick={exportCsv} className={buttonClass('secondary')}><Download size={18} aria-hidden="true" />Export</button>}{addButton}</div>}
-        subtitle={
-          <span className="flex flex-wrap gap-x-6 gap-y-1 font-mono text-sm font-semibold">
-            <span>OPEN <span className="text-ink">{money(sums.open, currency)}</span></span>
-            <span>WON <span className="text-won">{money(sums.won, currency)}</span></span>
-            <span className="text-mute">{currency}</span>
-          </span>
-        } />
+          {deals.length > 0 && <button type="button" onClick={exportCsv} className={buttonClass('secondary')}><Download size={18} aria-hidden="true" />Export</button>}{addButton}
+        </div>
+      </div>
 
       {error && <div className="mb-6"><Alert>{error}</Alert></div>}
 

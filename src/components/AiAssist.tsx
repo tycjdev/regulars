@@ -42,23 +42,56 @@ function CopyButton({ text, label }: { text: string; label: string }) {
   )
 }
 
+/**
+ * What the AI wrote for a contact stays for this browser tab (until it's closed), so switching between Summarize and
+ * Draft, or leaving the contact and coming back, never costs another request. Only "Again" asks the AI anew.
+ */
+type Kept = { mode: 'summary' | 'draft' | null; summary: string | null; summaryAt?: number; goal: string; draft: { subject: string; body: string } | null; draftAt?: number }
+const keyOf = (workspaceId: string, contactId: string) => `regulars:ai:${workspaceId}:${contactId}`
+function recall(key: string): Kept | null {
+  try { const raw = sessionStorage.getItem(key); return raw ? (JSON.parse(raw) as Kept) : null } catch { return null }
+}
+function keep(key: string, value: Kept) {
+  try { sessionStorage.setItem(key, JSON.stringify(value)) } catch { /* storage full or blocked: it just won't be remembered */ }
+}
+const ago = (at?: number) => {
+  if (!at) return ''
+  const min = Math.round((Date.now() - at) / 60_000)
+  return min < 1 ? 'Written just now.' : min < 60 ? `Written ${min} min ago.` : `Written ${Math.round(min / 60)} h ago.`
+}
+
 /** On a contact: a quick summary before you get in touch, and a follow-up email to start from. */
 export function AiAssist({ workspaceId, contactId, contactName, email }: { workspaceId: string; contactId: string; contactName: string; email: string | null }) {
   const [quota, setQuota] = useQuota(workspaceId)
-  const [mode, setMode] = useState<'summary' | 'draft' | null>(null)
+  const key = keyOf(workspaceId, contactId)
+  const [kept, setKept] = useState<Kept>(() => recall(key) ?? { mode: null, summary: null, goal: '', draft: null })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [summary, setSummary] = useState<string | null>(null)
-  const [goal, setGoal] = useState('')
-  const [draft, setDraft] = useState<{ subject: string; body: string } | null>(null)
+  const { mode, summary, goal, draft } = kept
   const empty = quota !== null && quota.left === 0
+
+  // Another contact on the same page (no remount): load what was kept for that one.
+  const [shownKey, setShownKey] = useState(key)
+  if (shownKey !== key) { setShownKey(key); setKept(recall(key) ?? { mode: null, summary: null, goal: '', draft: null }) }
+
+  const update = (patch: Partial<Kept>) => setKept((k) => { const next = { ...k, ...patch }; keep(key, next); return next })
+  const setMode = (m: Kept['mode']) => update({ mode: m })
+  const setGoal = (g: string) => update({ goal: g })
+  const setDraft = (d: Kept['draft']) => update({ draft: d })
 
   async function summarize() {
     setMode('summary'); setBusy(true); setError(null)
     try {
       const r = await aiSummary(workspaceId, contactId)
-      setSummary(r.text); setQuota(r.quota)
+      update({ summary: r.text, summaryAt: Date.now() }); setQuota(r.quota)
     } catch (e) { setError(messageOf(e)) } finally { setBusy(false) }
+  }
+
+  /** The Summarize button shows the summary already written, and only asks the AI when there isn't one yet. */
+  function showSummary() {
+    setError(null)
+    if (summary) setMode('summary')
+    else summarize()
   }
 
   async function writeDraft(e?: FormEvent) {
@@ -66,7 +99,7 @@ export function AiAssist({ workspaceId, contactId, contactName, email }: { works
     setBusy(true); setError(null)
     try {
       const r = await aiDraft(workspaceId, contactId, goal)
-      setDraft({ subject: r.subject, body: r.body }); setQuota(r.quota)
+      update({ draft: { subject: r.subject, body: r.body }, draftAt: Date.now() }); setQuota(r.quota)
     } catch (err) { setError(messageOf(err)) } finally { setBusy(false) }
   }
 
@@ -83,10 +116,10 @@ export function AiAssist({ workspaceId, contactId, contactName, email }: { works
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" variant={mode === 'summary' ? 'primary' : 'secondary'} disabled={busy || empty} onClick={summarize}>
+          <Button type="button" size="sm" variant={mode === 'summary' ? 'primary' : 'secondary'} disabled={busy || (empty && !summary)} onClick={showSummary}>
             <Sparkles size={15} aria-hidden="true" />Summarize
           </Button>
-          <Button type="button" size="sm" variant={mode === 'draft' ? 'primary' : 'secondary'} disabled={busy || empty} onClick={() => { setMode('draft'); setError(null) }}>
+          <Button type="button" size="sm" variant={mode === 'draft' ? 'primary' : 'secondary'} disabled={busy || (empty && !draft)} onClick={() => { setMode('draft'); setError(null) }}>
             <Mail size={15} aria-hidden="true" />Draft a follow-up
           </Button>
         </div>
@@ -101,7 +134,7 @@ export function AiAssist({ workspaceId, contactId, contactName, email }: { works
           <div>
             <p className="whitespace-pre-line rounded-xl bg-soft p-4 text-[15px] leading-relaxed text-ink">{summary}</p>
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <p className="mr-auto text-xs text-mute">{AI_NOTE}</p>
+              <p className="mr-auto text-xs text-mute">{AI_NOTE} {ago(kept.summaryAt)}</p>
               <CopyButton text={summary} label="Copy" />
               <Button type="button" variant="ghost" size="sm" disabled={empty} onClick={summarize}><RotateCcw size={15} aria-hidden="true" />Again</Button>
             </div>
@@ -122,7 +155,7 @@ export function AiAssist({ workspaceId, contactId, contactName, email }: { works
                 <TextField label="Subject" value={draft.subject} onChange={(e) => setDraft({ ...draft, subject: e.target.value })} />
                 <TextArea label="Email" rows={9} value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} />
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="mr-auto text-xs text-mute">{AI_NOTE} Edit anything before sending.</p>
+                  <p className="mr-auto text-xs text-mute">{AI_NOTE} Edit anything before sending. {ago(kept.draftAt)}</p>
                   <CopyButton text={`${draft.subject}\n\n${draft.body}`} label="Copy email" />
                   {mailto && <a href={mailto} className="inline-flex items-center gap-2 rounded-xl bg-brand px-3.5 py-2 text-sm font-bold text-white hover:bg-brand-dark"><Mail size={15} aria-hidden="true" />Open in email</a>}
                 </div>
