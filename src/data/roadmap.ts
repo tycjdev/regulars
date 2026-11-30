@@ -1,26 +1,48 @@
 export type MilestoneStatus = 'done' | 'now' | 'next'
 
+export interface ChecklistItem {
+  text: string
+  done: boolean
+}
+
 export interface Milestone {
   id: string
   title: string
   summary: string
   status: MilestoneStatus
+  /** The master checklist: every piece of the milestone, ticked off as it ships. */
+  items: ChecklistItem[]
 }
 
-/** The build plan, in order. Status is updated as each milestone ships. */
+const done = (...texts: string[]): ChecklistItem[] => texts.map((text) => ({ text, done: true }))
+const todo = (...texts: string[]): ChecklistItem[] => texts.map((text) => ({ text, done: false }))
+
+/** The build plan, in order. This is the one master checklist: the landing page, README and blog all point here. */
 export const MILESTONES: Milestone[] = [
-  { id: 'M0', title: 'Foundations', summary: 'Project setup, automatic tests, and this page live at crm.tycj.dev.', status: 'done' },
-  { id: 'M1', title: 'Accounts & companies', summary: 'Sign up, create your company, invite your team. Every company’s data stays separate.', status: 'done' },
-  { id: 'M2', title: 'Contacts & companies', summary: 'Your customer list, with tags and your own custom fields.', status: 'done' },
-  { id: 'M3', title: 'Deals pipeline', summary: 'A drag-and-drop board that updates live for your whole team, in your own currency.', status: 'done' },
-  { id: 'M4', title: 'Activity & tasks', summary: 'Notes, a timeline per customer, and follow-up reminders by email.', status: 'done' },
-  { id: 'M5', title: 'Search, import, export', summary: 'Find anything, and bring your spreadsheet in or out.', status: 'done' },
-  { id: 'M6', title: 'Roles, audit & security', summary: 'A log of who changed what, plus a security pass: OWASP checks and rate limits.', status: 'done' },
-  { id: 'M7', title: 'Billing', summary: 'Free and Pro plans, $9 per user, with Paddle checkout.', status: 'done' },
-  { id: 'M8', title: 'Reports & dashboard', summary: 'Pipeline value, win rate, and how the business is doing.', status: 'done' },
-  { id: 'M9', title: 'AI helpers', summary: 'Summarize a customer, draft a follow-up, see who to call today.', status: 'now' },
-  { id: 'M10', title: 'Polish', summary: 'Deal owners, forecasts and web forms like a big CRM, plus mobile, onboarding and a help center.', status: 'next' },
-  { id: 'M11', title: 'Launch', summary: 'Self-hosting docs, monitoring, a backup kit, and opening the doors.', status: 'next' },
+  { id: 'M0', title: 'Foundations', summary: 'Project setup, automatic tests, and this page live at crm.tycj.dev.', status: 'done',
+    items: done('Public code on GitHub', 'This page live at crm.tycj.dev', 'Tests run on every change', 'A change only goes live if every test passes') },
+  { id: 'M1', title: 'Accounts & companies', summary: 'Sign up, create your company, invite your team. Every company’s data stays separate.', status: 'done',
+    items: done('Sign up and log in', 'Create your company (a workspace)', 'Invite teammates with a link', 'Each company’s data locked to that company by the database', 'Security tests that try to read another company’s data') },
+  { id: 'M2', title: 'Contacts & companies', summary: 'Your customer list, with tags and your own custom fields.', status: 'done',
+    items: done('Add, edit and delete contacts', 'Companies that contacts belong to', 'Tags', 'Your own custom fields') },
+  { id: 'M3', title: 'Deals pipeline', summary: 'A drag-and-drop board that updates live for your whole team, in your own currency.', status: 'done',
+    items: done('Drag-and-drop deals board', 'Live updates for the whole team', 'Your own currency', 'Totals per stage') },
+  { id: 'M4', title: 'Activity & tasks', summary: 'Notes, a timeline per customer, and follow-up reminders by email.', status: 'done',
+    items: done('Notes, calls and meetings on a timeline', 'Tasks with due dates', '8 AM reminder emails') },
+  { id: 'M5', title: 'Search, import, export', summary: 'Find anything, and bring your spreadsheet in or out.', status: 'done',
+    items: done('Search everything with Ctrl+K', 'Import a spreadsheet, matching its columns', 'Export to a spreadsheet') },
+  { id: 'M6', title: 'Roles, audit & security', summary: 'A log of who changed what, plus a security pass: OWASP checks and rate limits.', status: 'done',
+    items: done('Owner, admin, member and viewer roles', 'A log of who changed what', 'Limits so no one can flood the database', 'Bot check on sign-up and log-in', 'Forgot password', 'OWASP Top 10 security review') },
+  { id: 'M7', title: 'Billing', summary: 'Free and Pro plans, $9 per user, with Paddle checkout.', status: 'done',
+    items: done('Free and Pro plans', 'Checkout with Paddle (test card in the demo)', 'Payments confirmed by signed webhooks', 'Seats that follow the team', 'Plan limits and a billing page') },
+  { id: 'M8', title: 'Reports & dashboard', summary: 'Pipeline value, win rate, and how the business is doing.', status: 'done',
+    items: done('Open pipeline and recent wins', 'Win rate', 'Deal value by stage', 'New contacts per week', 'Won and lost dates you can correct') },
+  { id: 'M9', title: 'AI helpers', summary: 'Summarize a customer, draft a follow-up, see who to call today.', status: 'now',
+    items: todo('Summarize a contact’s history', 'Draft a follow-up email', '“Who should I call today?”', 'Safe AI calls with a cost cap') },
+  { id: 'M10', title: 'Polish', summary: 'Deal owners, forecasts and web forms like a big CRM, plus mobile, onboarding and a help center.', status: 'next',
+    items: todo('Deal owner and a “My deals” switch', 'Why a deal was lost', 'Forecast: what will likely close this month', 'Days in stage and stale-deal flags', 'Saved views', 'Bulk actions on lists', 'Duplicate warning and merge contacts', 'A lead form for your own website', 'Mobile pass on every screen', 'Helpful empty states', 'Onboarding tour', 'Help page with “?” links') },
+  { id: 'M11', title: 'Launch', summary: 'Self-hosting docs, monitoring, a backup kit, and opening the doors.', status: 'next',
+    items: todo('Self-hosting guide', 'Public changelog', 'Error tracking and alerts', 'Hand over a workspace and delete your account', 'Activity log kept 90 days', 'Backup kit and restore guide', 'A filmed restore drill', 'Launch day') },
 ]
 
 export const LINKS = {

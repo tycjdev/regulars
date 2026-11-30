@@ -1,4 +1,5 @@
-import { Contact, SquareKanban, BellRing, ShieldCheck, FileSpreadsheet, Sparkles, Globe, Check, ArrowRight } from 'lucide-react'
+import { Contact, SquareKanban, BellRing, ShieldCheck, FileSpreadsheet, Sparkles, Globe, Check, ArrowRight, ChevronDown } from 'lucide-react'
+import { useEffect } from 'react'
 import { Link } from 'react-router'
 import { Github, Youtube } from '../components/BrandIcons'
 import { Logo } from '../components/Logo'
@@ -38,6 +39,13 @@ const BTN = 'inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 
 export default function Landing() {
   const done = MILESTONES.filter((m) => m.status === 'done').length
   const pct = Math.round((done / MILESTONES.length) * 100)
+  // A link like crm.tycj.dev/#m10 opens that milestone's checklist and scrolls to it.
+  useEffect(() => {
+    const id = window.location.hash.slice(1)
+    const card = id && MILESTONES.some((m) => m.id.toLowerCase() === id) ? document.getElementById(id) : null
+    const details = card?.querySelector('details')
+    if (details) { details.open = true; card!.scrollIntoView() }
+  }, [])
   return (
     <>
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-white focus:px-3 focus:py-2 focus:text-ink">
@@ -119,28 +127,51 @@ export default function Landing() {
       <section id="roadmap" className="border-y-2 border-line bg-soft py-20 md:py-28">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <SectionTitle eyebrow="// Roadmap" title="One milestone at a time">
-            Each one ships, gets tested, and becomes an episode on the TYCJ channel.
+            Each one ships, gets tested, and becomes an episode on the TYCJ channel. Open any milestone to see its checklist.
           </SectionTitle>
-          <ol className="mt-12 grid gap-3 md:grid-cols-2" aria-label="Milestones">
-            {MILESTONES.map((m) => (
-              <li key={m.id} className={`flex items-start gap-4 rounded-2xl border-2 bg-white p-5 ${m.status === 'now' ? 'border-amber' : 'border-line'}`}>
-                <span
-                  className={`flex h-10 w-12 shrink-0 items-center justify-center rounded-xl font-mono text-xs font-semibold ${
-                    m.status === 'done' ? 'bg-won text-white' : m.status === 'now' ? 'bg-amber text-ink' : 'bg-soft text-sub'
-                  }`}
-                >
-                  {m.status === 'done' ? <Check size={18} strokeWidth={3} aria-label="Done" /> : m.id}
-                </span>
-                <div className="min-w-0">
-                  <p className="flex flex-wrap items-center gap-x-2 font-bold">
-                    <span className="sr-only">{m.id}: </span>
-                    {m.title}
-                    {m.status === 'now' && <span className="font-mono text-[11px] font-semibold text-amber-dark">· UP NEXT</span>}
-                  </p>
-                  <p className="mt-1 text-sm leading-relaxed text-sub">{m.summary}</p>
-                </div>
-              </li>
-            ))}
+          <ol className="mt-12 grid items-start gap-3 md:grid-cols-2" aria-label="Milestones">
+            {MILESTONES.map((m) => {
+              const ticked = m.items.filter((i) => i.done).length
+              return (
+                <li key={m.id} id={m.id.toLowerCase()} className={`scroll-mt-6 rounded-2xl border-2 bg-white ${m.status === 'now' ? 'border-amber' : 'border-line'}`}>
+                  <details className="group" open={m.status === 'now'}>
+                    <summary className="flex cursor-pointer list-none items-start gap-4 rounded-2xl p-5 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/25 [&::-webkit-details-marker]:hidden">
+                      <span
+                        className={`flex h-10 w-12 shrink-0 items-center justify-center rounded-xl font-mono text-xs font-semibold ${
+                          m.status === 'done' ? 'bg-won text-white' : m.status === 'now' ? 'bg-amber text-ink' : 'bg-soft text-sub'
+                        }`}
+                      >
+                        {m.status === 'done' ? <Check size={18} strokeWidth={3} aria-label="Done" /> : m.id}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex flex-wrap items-center gap-x-2 font-bold">
+                          <span className="sr-only">{m.id}: </span>
+                          {m.title}
+                          {m.status === 'now' && <span className="font-mono text-[11px] font-semibold text-amber-dark">· UP NEXT</span>}
+                        </span>
+                        <span className="mt-1 block text-sm leading-relaxed text-sub">{m.summary}</span>
+                      </span>
+                      <span className="mt-1 flex shrink-0 items-center gap-1.5 font-mono text-[11px] font-semibold text-mute">
+                        {ticked}/{m.items.length}
+                        <ChevronDown size={16} aria-hidden="true" className="transition-transform group-open:rotate-180" />
+                      </span>
+                    </summary>
+                    <ul className="space-y-2 border-t-2 border-line px-5 pb-5 pt-4 sm:pl-[5.25rem]" aria-label={`${m.title} checklist`}>
+                      {m.items.map((i) => (
+                        <li key={i.text} className="flex items-start gap-2.5 text-sm">
+                          <span className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded ${i.done ? 'bg-won text-white' : 'border-2 border-line bg-white'}`}>
+                            {i.done && <Check size={11} strokeWidth={3.5} aria-hidden="true" />}
+                          </span>
+                          <span className={i.done ? 'text-ink' : 'text-sub'}>
+                            {i.text}<span className="sr-only">{i.done ? ' (done)' : ' (to do)'}</span>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                </li>
+              )
+            })}
           </ol>
         </div>
       </section>

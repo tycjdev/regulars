@@ -13,7 +13,7 @@ describe('Regulars landing page', () => {
   it('lists every milestone on the roadmap, in order', () => {
     render(<MemoryRouter><Landing /></MemoryRouter>)
     const list = screen.getByRole('list', { name: 'Milestones' })
-    const items = within(list).getAllByRole('listitem')
+    const items = Array.from(list.children)
     expect(items).toHaveLength(MILESTONES.length)
     MILESTONES.forEach((m, i) => expect(items[i]).toHaveTextContent(m.title))
   })
@@ -31,6 +31,23 @@ describe('Regulars landing page', () => {
     external.forEach((a) => expect(a).toHaveAttribute('rel', 'noopener noreferrer'))
     expect(external.some((a) => a.getAttribute('href') === LINKS.youtube)).toBe(true)
     expect(external.some((a) => a.getAttribute('href') === LINKS.github)).toBe(true)
+  })
+})
+
+describe('the master checklist', () => {
+  it('shows every item of a milestone, with done and to-do marked for screen readers', () => {
+    render(<MemoryRouter><Landing /></MemoryRouter>)
+    const m8 = within(screen.getByRole('list', { name: 'Reports & dashboard checklist' })).getAllByRole('listitem')
+    expect(m8).toHaveLength(MILESTONES[8].items.length)
+    expect(m8[0]).toHaveTextContent('(done)')
+    expect(screen.getByRole('list', { name: 'Launch checklist' })).toHaveTextContent('(to do)')
+  })
+
+  it('has items for every milestone, and a finished milestone has every item ticked', () => {
+    MILESTONES.forEach((m) => {
+      expect(m.items.length).toBeGreaterThan(0)
+      if (m.status === 'done') expect(m.items.every((i) => i.done)).toBe(true)
+    })
   })
 })
 

@@ -10,6 +10,8 @@ Every milestone is explained simply on the [TYCJ YouTube channel](https://www.yo
 
 ## Roadmap
 
+The full checklist, ticked off as each piece ships, is on the live roadmap: **[crm.tycj.dev/#roadmap](https://crm.tycj.dev/#roadmap)**.
+
 | # | Milestone | Status |
 |---|---|---|
 | M0 | Foundations: project, tests, CI, deploys gated on tests | ✅ Done |
@@ -90,7 +92,7 @@ src/
   pages/               landing, auth (log in, sign up), app (workspaces, team), invite
   lib/                 supabase client, auth state, api (every database call), types
   components/          shared UI, logo, brand icons
-  data/roadmap.ts      milestones shown on the landing page
+  data/roadmap.ts      the master checklist: milestones and their items, shown on the landing page
 supabase/migrations/   database tables, security rules, functions
 tests/db/              security tests for the rules (PGlite)
 public/_headers        security headers for Cloudflare Pages
