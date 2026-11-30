@@ -31,7 +31,7 @@ export default function Help() {
       { q: 'I have the same person twice. What now?', a: <>Open the one to keep. If Regulars spots a match (same email, phone or name), it says so with a <strong>Merge into this one</strong> button; otherwise use <strong>Same person twice?</strong> at the bottom. The other contact's timeline, tasks and deals move over, empty details are filled in, then it's deleted.</> },
     ] },
     { id: 'deals', title: 'Deals and the board', items: [
-      { q: 'How do I move a deal?', a: <>Drag the card to another column. With a keyboard: focus a card, press Space, use the arrow keys, then Space again. Everyone on the team sees the move straight away.</> },
+      { q: 'How do I move a deal?', a: <>Drag the card to another column, or to any spot in it: the top half of a card puts it before that card, the bottom half after it. With a keyboard: focus a card, press Space, then left and right move it a column and up and down move it past one card; press Space again to drop it. Everyone on the team sees the move straight away.</> },
       { q: 'What is the owner on a deal?', a: <>The teammate responsible for it. It's whoever added the deal, until someone changes it on the deal page. <strong>My deals</strong> on the board shows only yours.</> },
       { q: 'What does “quiet” mean on a card?', a: <>The deal is still open but nothing about it has changed for {STALE_DAYS} days or more. It's a nudge to follow up.</> },
       { q: 'How is the forecast worked out?', a: <>It takes open deals expected to close this month and counts each at its stage's chance of winning: Lead 10%, Contacted 25%, Proposal 60%. A $1,000 deal in Proposal counts as $600. Add an expected close date to a deal to include it.</> },

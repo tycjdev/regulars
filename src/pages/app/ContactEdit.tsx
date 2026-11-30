@@ -40,8 +40,13 @@ export default function ContactEdit() {
   const [saved, setSaved] = useState(false)
 
   useEffect(() => {
+    // Opening another record (say, from search) must never show, or save, the previous one: clear it and wait.
+    let stale = false
+    setContact(isNew ? null : undefined)
+    setSaved(false)
     Promise.all([listOrganizations(workspace.id), listFields(workspace.id), listContacts(workspace.id), isNew ? null : getContact(contactId)])
       .then(([o, f, all, c]) => {
+        if (stale) return
         setOrgs(o)
         setFields(f)
         setEveryone(all)
@@ -50,7 +55,8 @@ export default function ContactEdit() {
           if (c) setForm({ name: c.name, email: c.email, phone: c.phone, title: c.title, organization_id: c.organization_id, notes: c.notes, tags: c.tags, custom: c.custom })
         }
       })
-      .catch((e) => setError(messageOf(e)))
+      .catch((e) => { if (!stale) setError(messageOf(e)) })
+    return () => { stale = true }
   }, [workspace.id, contactId, isNew])
 
   const set = <K extends keyof ContactInput>(k: K, v: ContactInput[K]) => { setForm((f) => ({ ...f, [k]: v })); setSaved(false) }

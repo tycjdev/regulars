@@ -34,8 +34,13 @@ export default function DealEdit() {
   const [saved, setSaved] = useState(false)
 
   useEffect(() => {
+    // Opening another record (say, from search) must never show, or save, the previous one: clear it and wait.
+    let stale = false
+    setDeal(isNew ? null : undefined)
+    setSaved(false)
     Promise.all([listStages(workspace.id), listContacts(workspace.id), listOrganizations(workspace.id), isNew ? null : getDeal(dealId)])
       .then(([s, c, o, d]) => {
+        if (stale) return
         setStages(s)
         setContacts(c)
         setOrgs(o)
@@ -48,7 +53,8 @@ export default function DealEdit() {
           }
         }
       })
-      .catch((e) => setError(messageOf(e)))
+      .catch((e) => { if (!stale) setError(messageOf(e)) })
+    return () => { stale = true }
   }, [workspace.id, dealId, isNew, user?.id])
 
   const set = <K extends keyof DealInput>(k: K, v: DealInput[K]) => { setForm((f) => ({ ...f, [k]: v })); setSaved(false) }

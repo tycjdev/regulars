@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import {
   DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, closestCorners, pointerWithin, useDraggable, useDroppable, useSensor, useSensors,
-  type CollisionDetection, type DragEndEvent, type DragOverEvent, type DragStartEvent,
+  type CollisionDetection, type DragEndEvent, type DragOverEvent, type DragStartEvent, type KeyboardCoordinateGetter,
 } from '@dnd-kit/core'
 import { CalendarDays, Download, Moon, Plus, SquareKanban, X } from 'lucide-react'
 import { listContacts, listDeals, listOrganizations, listStages, listTasks, moveDeal, setLostReason, subscribeDeals } from '../../lib/api'
@@ -12,6 +12,7 @@ import {
   type Contact, type Deal, type LostReason, type Member, type Organization, type Stage, type Task,
 } from '../../lib/types'
 import { applyChange, inStage, placeDeal, totals } from '../../lib/pipeline'
+import { keyStep } from '../../lib/boardKeys'
 import { money, moneyShort, shortDate } from '../../lib/format'
 import { downloadCsv } from '../../lib/csv'
 import { Alert, Avatar, EmptyState, PageHeader, Spinner, buttonClass, messageOf } from '../../components/ui'
@@ -86,6 +87,18 @@ const boardCollision: CollisionDetection = (args) => {
   const columns = hits.filter((h) => String(h.id).startsWith('stage:'))
   if (columns.length) return columns
   return closestCorners(args)
+}
+
+/** Arrow keys move a picked-up card one column, or one card, per press (see lib/boardKeys). */
+const boardKeys: KeyboardCoordinateGetter = (event, { active, currentCoordinates, context }) => {
+  const dragged = context.collisionRect
+  if (!dragged) return undefined
+  const columns = [...context.droppableRects.entries()].filter(([id]) => String(id).startsWith('stage:')).map(([, r]) => r)
+  const cards = [...context.droppableRects.entries()].filter(([id]) => String(id).startsWith('card:') && String(id) !== `card:${active}`).map(([, r]) => r)
+  const step = keyStep(event.code, dragged, columns, cards)
+  if (!step) return undefined
+  event.preventDefault()
+  return { x: currentCoordinates.x + step.dx, y: currentCoordinates.y + step.dy }
 }
 
 function DealCard({ deal, currency, lookup, editable, marker }: { deal: Deal; currency: string; lookup: Lookup; editable: boolean; marker: boolean }) {
@@ -171,7 +184,7 @@ export default function Deals() {
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } }),
-    useSensor(KeyboardSensor),
+    useSensor(KeyboardSensor, { coordinateGetter: boardKeys }),
   )
   const lookup: Lookup = useMemo(() => ({ ...people, next, member: new Map(members.map((m) => [m.user_id, m])), kind: new Map((stages ?? []).map((s) => [s.id, s.kind])) }),
     [people, next, members, stages])
@@ -254,7 +267,7 @@ export default function Deals() {
     <div>
       <PageHeader eyebrow="// Pipeline" title="Deals" help={<HelpLink topic="deals" label="deals" />}
         subtitle={editable
-          ? <>Drag a card to another column, or focus a card and press Space, then the arrow keys. Open deals with no change for {STALE_DAYS} days are marked quiet.</>
+          ? <>Drag a card to another column. With a keyboard: focus a card, press Space, use the arrows (left and right move a column, up and down move a card), then Space again. Open deals with no change for {STALE_DAYS} days are marked quiet.</>
           : <>Every deal your team is working on, by stage. Open deals with no change for {STALE_DAYS} days are marked quiet.</>} />
 
       {/* The toolbar stays in view while you scroll a long board. On phones it wraps tall, so there it scrolls with the page; on tablets it sits under the pinned menu bar. */}

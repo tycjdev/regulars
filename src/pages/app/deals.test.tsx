@@ -1,6 +1,6 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router'
 import type { Contact, Deal, Member, Organization, Stage, Workspace } from '../../lib/types'
 import { applyChange, placeDeal, totals } from '../../lib/pipeline'
 
@@ -49,6 +49,12 @@ const member = (u: { id: string; email: string }, role: Member['role']): Member 
 
 let live: ((c: { type: 'upsert'; deal: Deal } | { type: 'delete'; id: string }) => void) | null = null
 
+/** Jumps to another deal without leaving the page, like opening one from search. */
+function JumpTo({ to }: { to: string }) {
+  const navigate = useNavigate()
+  return <button type="button" onClick={() => navigate(to)}>jump</button>
+}
+
 function Where() {
   const l = useLocation()
   return <p data-testid="where">{l.pathname}</p>
@@ -69,6 +75,7 @@ function renderAt(path: string, as: 'owner' | 'viewer' = 'owner') {
         </Route>
       </Routes>
       <Where />
+      <JumpTo to="/app/w/ws-cafe/deals/d-2" />
     </MemoryRouter>,
   )
 }
@@ -210,6 +217,23 @@ describe('the deal page', () => {
     await userEvent.selectOptions(screen.getByLabelText('Owner'), VIC.id)
     await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(api.saveDeal).toHaveBeenCalledWith(CAFE.id, expect.objectContaining({ owner_id: VIC.id, lost_reason: 'price' }), MAYA.id, 'd-5'))
+  })
+
+  it('opening another deal never shows, or saves, the previous one while it loads', async () => {
+    let finish: (d: Deal) => void = () => {}
+    api.getDeal.mockImplementation(async (id: string) =>
+      id === 'd-1' ? deal('d-1', 'Office coffee', 0, 18000) : new Promise<Deal>((r) => { finish = r }))
+    api.saveDeal.mockImplementation(async (_ws, input, _u, id) => ({ ...deal(id, input.title, 0, input.value) }))
+    renderAt('/app/w/ws-cafe/deals/d-1')
+    expect(await screen.findByLabelText('What are you selling?')).toHaveValue('Office coffee')
+    await userEvent.click(screen.getByRole('button', { name: 'jump' }))
+    // While the second deal is loading there is no form, so nothing can be saved onto it.
+    expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument()
+    expect(screen.queryByDisplayValue('Office coffee')).not.toBeInTheDocument()
+    act(() => finish(deal('d-2', 'Wedding catering', 0, 42000)))
+    expect(await screen.findByLabelText('What are you selling?')).toHaveValue('Wedding catering')
+    await userEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(api.saveDeal).toHaveBeenCalledWith(CAFE.id, expect.objectContaining({ title: 'Wedding catering', value: 42000 }), MAYA.id, 'd-2')
   })
 
   it('an open deal has no closed date field', async () => {

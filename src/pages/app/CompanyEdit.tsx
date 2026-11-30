@@ -29,8 +29,13 @@ export default function CompanyEdit() {
   const [saved, setSaved] = useState(false)
 
   useEffect(() => {
+    // Opening another record (say, from search) must never show, or save, the previous one: clear it and wait.
+    let stale = false
+    setOrg(isNew ? null : undefined)
+    setSaved(false)
     Promise.all([listOrganizations(workspace.id), listContacts(workspace.id), isNew ? null : getOrganization(orgId)])
       .then(([all, contacts, o]) => {
+        if (stale) return
         setKnownTags([...new Set(all.flatMap((x) => x.tags))].sort())
         if (!isNew) {
           setOrg(o)
@@ -38,7 +43,8 @@ export default function CompanyEdit() {
           if (o) setForm({ name: o.name, website: o.website, phone: o.phone, notes: o.notes, tags: o.tags })
         }
       })
-      .catch((e) => setError(messageOf(e)))
+      .catch((e) => { if (!stale) setError(messageOf(e)) })
+    return () => { stale = true }
   }, [workspace.id, orgId, isNew])
 
   const set = <K extends keyof OrganizationInput>(k: K, v: OrganizationInput[K]) => { setForm((f) => ({ ...f, [k]: v })); setSaved(false) }
