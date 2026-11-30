@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
+import userEvent from '@testing-library/user-event'
 import Landing from './Landing'
 import { MILESTONES, LINKS } from '../data/roadmap'
 
@@ -55,5 +56,35 @@ describe('roadmap data', () => {
   it('has unique ids M0 to M11 and starts with M0 done', () => {
     expect(MILESTONES.map((m) => m.id)).toEqual(Array.from({ length: 12 }, (_, i) => `M${i}`))
     expect(MILESTONES[0].status).toBe('done')
+  })
+})
+
+describe('the hero tour video', () => {
+  beforeAll(() => {
+    Object.defineProperty(HTMLMediaElement.prototype, 'play', { configurable: true, value: vi.fn(() => Promise.resolve()) })
+  })
+
+  it('plays muted on a loop, with English captions available', () => {
+    const { container } = render(<MemoryRouter><Landing /></MemoryRouter>)
+    const v = container.querySelector('video')!
+    expect(v.muted).toBe(true)
+    expect(v.loop).toBe(true)
+    expect(v.querySelector('track[kind=captions]')).toHaveAttribute('srclang', 'en')
+    expect(screen.getByLabelText('Regulars in one minute: a product tour')).toBe(v)
+  })
+
+  it('"Watch the 1-minute tour" restarts it with sound and controls', async () => {
+    const { container } = render(<MemoryRouter><Landing /></MemoryRouter>)
+    await userEvent.click(screen.getByRole('button', { name: /Watch the 1-minute tour/ }))
+    const v = container.querySelector('video')!
+    expect(v.muted).toBe(false)
+    expect(v.controls).toBe(true)
+    expect(screen.queryByRole('button', { name: 'Play with sound' })).not.toBeInTheDocument()
+  })
+
+  it('only one "Try it free" button at the top of the page', () => {
+    render(<MemoryRouter><Landing /></MemoryRouter>)
+    const header = document.querySelector('header')!
+    expect(header.textContent).not.toMatch(/Try it free/)
   })
 })
