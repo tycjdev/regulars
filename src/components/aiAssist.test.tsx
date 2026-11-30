@@ -6,11 +6,10 @@ const api = vi.hoisted(() => ({
   getAiQuota: vi.fn(),
   aiSummary: vi.fn(),
   aiDraft: vi.fn(),
-  aiCallList: vi.fn(),
 }))
 vi.mock('../lib/api', () => api)
 
-import { AiAssist, CallToday } from './AiAssist'
+import { AiAssist } from './AiAssist'
 
 const quota = (left: number) => ({ used: 10 - left, limit: 10, left })
 
@@ -60,23 +59,5 @@ describe('the AI helper on a contact', () => {
     contact()
     expect(await screen.findByText(/used today’s AI requests/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Summarize' })).toBeDisabled()
-  })
-})
-
-describe('who should I call today', () => {
-  it('lists the AI\'s picks with a reason each, linking to the contact', async () => {
-    api.aiCallList.mockResolvedValue({ picks: [{ id: 'c9', name: 'Maya Reyes', company: 'Sunrise Hotel', reason: 'The deal has gone quiet for 12 days.' }], quota: quota(7) })
-    render(<MemoryRouter><CallToday workspaceId="w1" /></MemoryRouter>)
-    await userEvent.click(await screen.findByRole('button', { name: 'Ask AI' }))
-    const link = await screen.findByRole('link', { name: 'Maya Reyes' })
-    expect(link).toHaveAttribute('href', '/app/w/w1/contacts/c9')
-    expect(screen.getByText('The deal has gone quiet for 12 days.')).toBeInTheDocument()
-  })
-
-  it('says so when nobody needs a call', async () => {
-    api.aiCallList.mockResolvedValue({ picks: [], note: 'Nobody needs a call today.' })
-    render(<MemoryRouter><CallToday workspaceId="w1" /></MemoryRouter>)
-    await userEvent.click(await screen.findByRole('button', { name: 'Ask AI' }))
-    expect(await screen.findByText('Nobody needs a call today.')).toBeInTheDocument()
   })
 })

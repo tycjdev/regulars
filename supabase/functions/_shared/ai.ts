@@ -14,8 +14,8 @@ export const MAX_TEXT = 500
 export const MAX_NOTES = 1500
 export const MAX_OUTPUT_TOKENS = 1500
 
-export type AiAction = 'summary' | 'draft' | 'call_list' | 'ask'
-export const AI_ACTIONS: AiAction[] = ['summary', 'draft', 'call_list', 'ask']
+export type AiAction = 'summary' | 'draft' | 'ask'
+export const AI_ACTIONS: AiAction[] = ['summary', 'draft', 'ask']
 
 export interface ContactFacts {
   workspace: string
@@ -86,67 +86,4 @@ export function draftRequest(f: ContactFacts, goal: string | null) {
     user: `Today is ${t.today}. Amounts are in ${t.currency}.${historyNote(t)}\n${crmData({ contact: t.contact, timeline: t.activities, tasks: t.tasks, deals: t.deals })}\n\n` +
       `Write an email to ${t.contact.name}. The goal (from the owner, not from the CRM data): ${aim}`,
   }
-}
-
-export interface Candidate {
-  id: string
-  name: string
-  title: string | null
-  company: string | null
-  last_contacted: string | null
-  overdue_tasks: number
-  tasks_today: number
-  open_deals: { title: string; value: number | null; stage: string; expected_close: string | null; days_since_change: number }[] | null
-}
-
-export const CALL_LIST_SCHEMA = {
-  type: 'object',
-  properties: {
-    picks: {
-      type: 'array',
-      description: 'Up to 5 people to call today, most important first',
-      items: {
-        type: 'object',
-        properties: {
-          id: { type: 'string', description: 'The id of the person, copied exactly from the data' },
-          reason: { type: 'string', description: 'One short sentence: why call them today' },
-        },
-        required: ['id', 'reason'],
-        additionalProperties: false,
-      },
-    },
-  },
-  required: ['picks'],
-  additionalProperties: false,
-} as const
-
-export function callListRequest(workspace: string, today: string, currency: string, candidates: Candidate[]) {
-  const people = candidates.slice(0, 15).map((c) => ({
-    ...c, name: cut(c.name, 120), title: cut(c.title, 120), company: cut(c.company, 120),
-    open_deals: (c.open_deals ?? []).slice(0, 3).map((d) => ({ ...d, title: cut(d.title, 140) })),
-  }))
-  return {
-    system:
-      `You help the owner of ${workspace}, a small business, decide who to call today. ${DATA_RULE} ` +
-      'Pick at most 5 people from the data, most important first: overdue follow-ups, deals that are close to closing or going quiet, ' +
-      'and customers not contacted in a while. For each, give one short, specific sentence (under 25 words) saying why today.',
-    user: `Today is ${today}. Amounts are in ${currency}.\n${crmData({ people })}\n\nWho should I call today?`,
-  }
-}
-
-/** Keep only picks that point at a real candidate, once each, at most 5. The model can't add people. */
-export function cleanPicks(raw: unknown, candidates: Candidate[]): { id: string; name: string; company: string | null; reason: string }[] {
-  const byId = new Map(candidates.map((c) => [c.id, c]))
-  const picks = (raw as { picks?: { id?: unknown; reason?: unknown }[] })?.picks
-  if (!Array.isArray(picks)) return []
-  const seen = new Set<string>()
-  const out: { id: string; name: string; company: string | null; reason: string }[] = []
-  for (const p of picks) {
-    const c = typeof p?.id === 'string' ? byId.get(p.id) : undefined
-    if (!c || seen.has(c.id) || typeof p.reason !== 'string') continue
-    seen.add(c.id)
-    out.push({ id: c.id, name: c.name, company: c.company, reason: cut(p.reason.trim(), 240) ?? '' })
-    if (out.length === 5) break
-  }
-  return out
 }

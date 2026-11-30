@@ -63,6 +63,11 @@ export const ASK_TOOLS = [
     },
   },
   {
+    name: 'people_to_call',
+    description: 'Up to 15 people worth calling today, most pressing first, with the facts behind each: overdue tasks, tasks due today, open deals (value, stage, expected close, days since the last change) and when they were last contacted. Use it for "who should I call / follow up with today?"',
+    input_schema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
     name: 'business_report',
     description: 'The headline numbers: open pipeline value and count, won value and count and lost count in the last 30 days, total contacts, deal value per stage, and new contacts per week for 8 weeks.',
     input_schema: { type: 'object', properties: {}, additionalProperties: false },
@@ -164,4 +169,13 @@ export function mentioned(answer: string, seen: Seen[]): Seen[] {
     if (s.name.length >= 3 && text.includes(s.name.toLowerCase()) && !out.has(s.kind + s.id)) out.set(s.kind + s.id, s)
   }
   return [...out.values()].slice(0, 12)
+}
+
+/** A saved chat's name: its first question, cut at a word near 80 characters. */
+export function chatTitle(question: string): string {
+  const q = question.replace(/\s+/g, ' ').trim()
+  if (q.length <= 80) return q
+  const cut = q.slice(0, 80)
+  const space = cut.lastIndexOf(' ')
+  return `${space > 40 ? cut.slice(0, space) : cut}…`
 }

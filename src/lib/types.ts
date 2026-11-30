@@ -185,16 +185,17 @@ export interface AiQuota {
   left: number
 }
 
-export interface CallPick {
-  id: string
-  name: string
-  company: string | null
-  reason: string
-}
 
 export interface AskTurn {
   role: 'user' | 'assistant'
   text: string
+  links?: AskLink[]
+}
+
+export interface AiChat {
+  id: string
+  title: string
+  updated_at: string
 }
 
 export interface AskLink {

@@ -2,8 +2,8 @@
  * The AI helpers, as the signed-in user:
  *   - summary:   a short summary of one contact, from their timeline, tasks and deals
  *   - draft:     a follow-up email to one contact, with an optional goal ("chase the proposal")
- *   - call_list: up to 5 people worth calling today, with a reason each
- *   - ask:       a question about the business in your own words; the AI answers using read-only lookups
+ *   - ask:       a question about the business in your own words; the AI answers using read-only lookups. Chats are
+ *                saved (private to the person) until they delete them, and a follow-up continues the saved chat.
  *
  * The data is read with the caller's own rights (row level security), so the AI only ever sees what that person can
  * see, and it can never change anything. Before every request the database reserves one from the workspace's daily
@@ -16,11 +16,11 @@ import Anthropic from 'npm:@anthropic-ai/sdk@1.14.0'
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { publishableKey, secretKey } from '../_shared/keys.ts'
 import {
-  AI_ACTIONS, CALL_LIST_SCHEMA, DRAFT_SCHEMA, MAX_ACTIVITIES, MAX_OUTPUT_TOKENS, MODEL,
-  type AiAction, type Candidate, type ContactFacts, callListRequest, cleanPicks, draftRequest, summaryRequest, trimFacts,
+  AI_ACTIONS, DRAFT_SCHEMA, MAX_ACTIVITIES, MAX_OUTPUT_TOKENS, MODEL,
+  type AiAction, type ContactFacts, draftRequest, summaryRequest, trimFacts,
 } from '../_shared/ai.ts'
 import {
-  ASK_TOOLS, MAX_ROUNDS, MAX_ROWS, askSystem, cleanHistory, cleanQuery, filterDeals, filterTasks, isAskTool, mentioned, toolResult,
+  ASK_TOOLS, MAX_QUESTION, MAX_ROUNDS, MAX_ROWS, MAX_TURNS, askSystem, chatTitle, cleanHistory, cleanQuery, filterDeals, filterTasks, isAskTool, mentioned, toolResult,
   type DealRow, type Seen, type TaskRow,
 } from '../_shared/ask.ts'
 
@@ -123,6 +123,13 @@ async function runLookup(db: SupabaseClient, ws: string, workspace: Ws, today: s
     }))
     return filterTasks(rows, String(input.when ?? 'all'), today)
   }
+  if (name === 'people_to_call') {
+    const { data, error } = await db.rpc('call_candidates', { ws })
+    if (error) return { error: 'That lookup is not available right now.' }
+    const people = (data ?? []) as { id: string; name: string }[]
+    for (const c of people) seen.push({ kind: 'contact', id: c.id, name: c.name })
+    return { people }
+  }
   // business_report
   const { data, error } = await db.rpc('workspace_report', { ws })
   return error ? { error: 'The report is not available right now.' } : data
@@ -143,7 +150,7 @@ Deno.serve(async (req) => {
   if (!auth.user) return reply({ error: 'Please log in again.' }, 401)
   const me = auth.user.id
 
-  let body: { action?: string; workspace_id?: string; contact_id?: string; goal?: string; messages?: unknown }
+  let body: { action?: string; workspace_id?: string; contact_id?: string; goal?: string; chat_id?: string | null; question?: string }
   try { body = await req.json() } catch { return reply({ error: 'Bad request' }, 400) }
   const action = body.action as AiAction
   if (!AI_ACTIONS.includes(action)) return reply({ error: 'Unknown AI action.' }, 400)
@@ -154,17 +161,26 @@ Deno.serve(async (req) => {
   if (!workspace) return reply({ error: 'Workspace not found.' }, 404)
   const today = dayIn(workspace.timezone)
 
+  const admin = createClient(url, secretKey(), { auth: { persistSession: false } })
   let request: { system: string; user: string } | null = null
-  let candidates: Candidate[] = []
-  const history = action === 'ask' ? cleanHistory(body.messages) : null
+  let history: { role: 'user' | 'assistant'; text: string }[] | null = null
+  let chatId: string | null = null
   if (action === 'ask') {
-    if (!history) return reply({ error: 'Type a question first.' }, 400)
-  } else if (action === 'call_list') {
-    const { data, error } = await asUser.rpc('call_candidates', { ws })
-    if (error) return reply({ error: 'Could not read your contacts. Please try again.' }, 500)
-    candidates = (data ?? []) as Candidate[]
-    if (!candidates.length) return reply({ picks: [], note: 'Nobody needs a call today: no tasks due and no open deals waiting.' })
-    request = callListRequest(workspace.name, today, workspace.currency, candidates)
+    const question = String(body.question ?? '').trim().slice(0, MAX_QUESTION)
+    if (!question) return reply({ error: 'Type a question first.' }, 400)
+    let previous: { role: 'user' | 'assistant'; text: string }[] = []
+    if (body.chat_id) {
+      // A saved chat: only its owner, in this workspace, can continue it. The history comes from the database.
+      const { data: chat } = await admin.from('ai_chats').select('id').eq('id', body.chat_id).eq('workspace_id', ws).eq('user_id', me).maybeSingle()
+      if (!chat) return reply({ error: 'That chat was not found. Start a new one.' }, 404)
+      chatId = chat.id
+      const { data: msgs } = await admin.from('ai_messages').select('role, text').eq('chat_id', chatId).order('id', { ascending: false }).limit(MAX_TURNS)
+      previous = ((msgs ?? []) as { role: 'user' | 'assistant'; text: string }[]).reverse()
+    } else {
+      const { count } = await admin.from('ai_chats').select('id', { count: 'exact', head: true }).eq('workspace_id', ws).eq('user_id', me)
+      if ((count ?? 0) >= 100) return reply({ error: 'You have 100 saved chats in this workspace. Delete a few to start a new one.' }, 409)
+    }
+    history = cleanHistory([...previous, { role: 'user', text: question }]) ?? [{ role: 'user', text: question }]
   } else {
     const facts = await contactFacts(asUser, ws, workspace, today, body.contact_id ?? '')
     if (!facts) return reply({ error: 'Contact not found.' }, 404)
@@ -172,7 +188,6 @@ Deno.serve(async (req) => {
   }
 
   // ---- reserve one request from the daily allowance (the database says no when the cap is reached)
-  const admin = createClient(url, secretKey(), { auth: { persistSession: false } })
   const { data: reqId, error: capError } = await admin.rpc('ai_take', { ws, uid: me, act: action })
   if (capError) return reply({ error: capError.message }, 429)
   let usedIn = 0
@@ -235,11 +250,26 @@ Deno.serve(async (req) => {
       await done(true)
       const { data: quota } = await asUser.rpc('ai_quota', { ws })
       if (!answer) return reply({ error: 'The AI came back without an answer. Please try asking again.' }, 502)
-      return reply({ answer, links: mentioned(answer, seen), quota })
+      const links = mentioned(answer, seen)
+      // Save the question and answer to the person's chat (a new chat is named after its first question).
+      const question = history![history!.length - 1].text
+      if (!chatId) {
+        const { data: chat, error } = await admin.from('ai_chats').insert({ workspace_id: ws, user_id: me, title: chatTitle(question) }).select('id').single()
+        if (error) console.error('chat save failed', error.message)
+        chatId = chat?.id ?? null
+      }
+      if (chatId) {
+        await admin.from('ai_messages').insert([
+          { chat_id: chatId, role: 'user', text: question },
+          { chat_id: chatId, role: 'assistant', text: answer.slice(0, 4000), links },
+        ])
+        await admin.from('ai_chats').update({ updated_at: new Date().toISOString() }).eq('id', chatId)
+      }
+      return reply({ chat_id: chatId, answer, links, quota })
     }
 
-    // ---- summary, draft, call list: one request each
-    const format = action === 'draft' ? DRAFT_SCHEMA : action === 'call_list' ? CALL_LIST_SCHEMA : null
+    // ---- summary and draft: one request each
+    const format = action === 'draft' ? DRAFT_SCHEMA : null
     const msg = await client.messages.create({
       model: MODEL,
       max_tokens: MAX_OUTPUT_TOKENS,
@@ -260,12 +290,9 @@ Deno.serve(async (req) => {
     if (action === 'summary') return reply({ text, quota })
     let parsed: unknown = null
     try { parsed = JSON.parse(text) } catch { /* handled below */ }
-    if (action === 'draft') {
-      const d = parsed as { subject?: unknown; body?: unknown } | null
-      if (typeof d?.subject !== 'string' || typeof d?.body !== 'string') return reply({ error: 'The AI reply came back incomplete. Please try again.' }, 502)
-      return reply({ subject: d.subject, body: d.body, quota })
-    }
-    return reply({ picks: cleanPicks(parsed, candidates), quota })
+    const d = parsed as { subject?: unknown; body?: unknown } | null
+    if (typeof d?.subject !== 'string' || typeof d?.body !== 'string') return reply({ error: 'The AI reply came back incomplete. Please try again.' }, 502)
+    return reply({ subject: d.subject, body: d.body, quota })
   } catch (err) {
     // An empty prepaid balance, an outage or a timeout all end here. Not counted against the workspace.
     if (err instanceof Anthropic.APIError) console.error('AI request failed', err.status, err.message)

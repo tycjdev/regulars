@@ -1,8 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
-import { Check, Copy, Mail, PhoneCall, RotateCcw, Sparkles } from 'lucide-react'
-import { aiCallList, aiDraft, aiSummary, getAiQuota } from '../lib/api'
-import type { AiQuota, CallPick } from '../lib/types'
+import { Check, Copy, Mail, RotateCcw, Sparkles } from 'lucide-react'
+import { aiDraft, aiSummary, getAiQuota } from '../lib/api'
+import type { AiQuota } from '../lib/types'
 import { Alert, Button, TextArea, TextField, messageOf } from './ui'
 
 /** "8 of 10 AI requests left today": so the cap is never a surprise. */
@@ -131,65 +130,6 @@ export function AiAssist({ workspaceId, contactId, contactName, email }: { works
             )}
           </form>
         )}
-      </div>
-    </section>
-  )
-}
-
-/** On Home: the AI looks at tasks due, open deals and quiet customers, and picks who to call today. */
-export function CallToday({ workspaceId }: { workspaceId: string }) {
-  const [quota, setQuota] = useQuota(workspaceId)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [picks, setPicks] = useState<CallPick[] | null>(null)
-  const [note, setNote] = useState<string | null>(null)
-  const empty = quota !== null && quota.left === 0
-
-  async function ask() {
-    setBusy(true); setError(null)
-    try {
-      const r = await aiCallList(workspaceId)
-      setPicks(r.picks); setNote(r.note ?? null)
-      if (r.quota) setQuota(r.quota)
-    } catch (e) { setError(messageOf(e)) } finally { setBusy(false) }
-  }
-
-  return (
-    <section aria-labelledby="call-h" className="card mb-10 p-6 sm:p-8">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <span className="inline-flex h-12 w-12 items-center justify-center rounded-[14px] bg-ink text-amber"><PhoneCall size={22} aria-hidden="true" /></span>
-          <div>
-            <h2 id="call-h" className="text-lg font-bold">Who should I call today?</h2>
-            <p className="text-sm text-sub">AI looks at follow-ups due, open deals and customers you haven’t spoken to in a while.</p>
-          </div>
-        </div>
-        <div className="flex flex-col items-end gap-1.5">
-          <Button type="button" onClick={ask} disabled={busy || empty}>
-            <Sparkles size={16} aria-hidden="true" />{busy ? 'Thinking…' : picks ? 'Ask again' : 'Ask AI'}
-          </Button>
-          <QuotaNote quota={quota} />
-        </div>
-      </div>
-      <div aria-live="polite" className="mt-5 empty:mt-0">
-        {empty && !error && !picks && <Alert tone="info">You’ve used today’s AI requests. They reset at midnight in your workspace’s timezone.</Alert>}
-        {error && <Alert>{error}</Alert>}
-        {note && <p className="text-[15px] text-sub">{note}</p>}
-        {picks && !busy && picks.length > 0 && (
-          <ol className="divide-y-2 divide-line" aria-label="People to call today">
-            {picks.map((p, i) => (
-              <li key={p.id} className="flex items-start gap-4 py-3.5">
-                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-tint font-mono text-xs font-bold text-brand">{i + 1}</span>
-                <div className="min-w-0">
-                  <Link to={`/app/w/${workspaceId}/contacts/${p.id}`} className="font-bold text-ink hover:text-brand">{p.name}</Link>
-                  {p.company && <span className="text-sm text-mute"> · {p.company}</span>}
-                  <p className="mt-0.5 text-sm leading-relaxed text-sub">{p.reason}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        )}
-        {picks && !busy && picks.length > 0 && <p className="mt-2 text-xs text-mute">Picked by AI from your tasks, deals and timeline. You know your customers best.</p>}
       </div>
     </section>
   )

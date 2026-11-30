@@ -77,17 +77,40 @@ describe('nobody can get around the cap', () => {
   })
 })
 
-describe('who should I call today', () => {
-  it('lists people with tasks due or open deals, most pressing first, and only from your own workspace', async () => {
-    const lead = await as(db, MAYA, async () => (await one("select id from public.pipeline_stages where workspace_id = $1 and kind = 'open' limit 1", [cafe])).id as string)
-    const [ana, ben] = await as(db, MAYA, async () => (await rows(
-      "insert into public.contacts (workspace_id, name, created_by) values ($1, 'Ana', $2), ($1, 'Ben', $2), ($1, 'Quiet Carl', $2) returning id", [cafe, MAYA])).map((r) => r.id as string))
-    await as(db, MAYA, () => rows("insert into public.tasks (workspace_id, title, due_on, contact_id, created_by) values ($1, 'Call Ana', current_date - 2, $2, $3), ($1, 'Send quote', current_date, $2, $3)", [cafe, ana, MAYA]))
-    await as(db, MAYA, () => rows("insert into public.deals (workspace_id, title, value, stage_id, contact_id, created_by) values ($1, 'Beans', 900, $2, $3, $4)", [cafe, lead, ben, MAYA]))
-    const list = await as(db, MAYA, async () => (await one('select public.call_candidates($1) as c', [cafe])).c as { name: string; overdue_tasks: number; open_deals: unknown[] }[])
-    expect(list.map((c) => c.name)).toEqual(['Ana', 'Ben'])   // Quiet Carl has nothing pending
-    expect(list[0].overdue_tasks).toBe(1)
-    expect(list[1].open_deals).toHaveLength(1)
-    await expect(as(db, LEO, () => rows('select public.call_candidates($1)', [cafe]))).rejects.toThrow(/not found/i)
+describe('saved AI chats', () => {
+  const chat = async (ws: string, uid: string, title = 'Who should I call today?') =>
+    (await one('insert into public.ai_chats (workspace_id, user_id, title) values ($1, $2, $3) returning id', [ws, uid, title])).id as string
+
+  it('each person sees only their own chats, not even the owner sees a teammate’s', async () => {
+    await db.query("insert into public.members (workspace_id, user_id, role, email) values ($1, $2, 'member', 'leo@bakery.test') on conflict do nothing", [cafe, LEO])
+    const mine = await chat(cafe, MAYA)
+    await db.query("insert into public.ai_messages (chat_id, role, text) values ($1, 'user', 'Hi'), ($1, 'assistant', 'Hello')", [mine])
+    await chat(cafe, LEO, 'Leo’s question')
+    const seen = await as(db, MAYA, () => rows('select title from public.ai_chats'))
+    expect(seen.map((r) => r.title)).toEqual(['Who should I call today?'])
+    expect(await as(db, LEO, () => rows('select * from public.ai_messages where chat_id = $1', [mine]))).toHaveLength(0)
+    expect(await as(db, MAYA, () => rows('select text from public.ai_messages where chat_id = $1 order by id', [mine]))).toHaveLength(2)
+  })
+
+  it('people can delete their own chats (and its messages), but never write or edit them directly', async () => {
+    const mine = await chat(cafe, MAYA)
+    await db.query("insert into public.ai_messages (chat_id, role, text) values ($1, 'user', 'Hi')", [mine])
+    await expect(as(db, MAYA, () => rows("insert into public.ai_chats (workspace_id, user_id, title) values ($1, $2, 'x')", [cafe, MAYA]))).rejects.toThrow(/permission denied/)
+    await expect(as(db, MAYA, () => rows("update public.ai_chats set title = 'x' where id = $1", [mine]))).rejects.toThrow(/permission denied/)
+    await expect(as(db, MAYA, () => rows("insert into public.ai_messages (chat_id, role, text) values ($1, 'assistant', 'fake')", [mine]))).rejects.toThrow(/permission denied/)
+    await as(db, LEO, () => rows('delete from public.ai_chats where id = $1', [mine]))
+    expect(await one('select count(*)::int as n from public.ai_chats where id = $1', [mine])).toEqual({ n: 1 })   // Leo can't
+    await as(db, MAYA, () => rows('delete from public.ai_chats where id = $1', [mine]))
+    expect(await one('select count(*)::int as n from public.ai_messages where chat_id = $1', [mine])).toEqual({ n: 0 })
+  })
+
+  it('a person keeps up to 100 chats per workspace', async () => {
+    await db.query("insert into public.ai_chats (workspace_id, user_id, title) select $1, $2, 'q' || g from generate_series(1, 100) g", [cafe, MAYA])
+    await expect(chat(cafe, MAYA)).rejects.toThrow(/100 saved chats/)
+  })
+
+  it('a question is one AI request, the same as any other', async () => {
+    expect(await take(cafe, MAYA, 'ask')).toBeGreaterThan(0)
+    expect((await quota(cafe)).used).toBe(1)
   })
 })

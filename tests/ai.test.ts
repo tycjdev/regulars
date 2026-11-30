@@ -1,6 +1,6 @@
 // @vitest-environment node
 /** M9: what the AI helpers send. Small, clearly marked as data, and the model can't add people to the call list. */
-import { MAX_ACTIVITIES, callListRequest, cleanPicks, crmData, draftRequest, summaryRequest, type Candidate, type ContactFacts } from '../supabase/functions/_shared/ai'
+import { MAX_ACTIVITIES, crmData, draftRequest, summaryRequest, type ContactFacts } from '../supabase/functions/_shared/ai'
 
 const facts = (n: number, note = 'Prefers delivery before 7 AM.'): ContactFacts => ({
   workspace: 'Blue Road', today: '2026-12-01', currency: 'USD',
@@ -34,33 +34,5 @@ describe('AI prompts', () => {
 
   it('CRM data is JSON inside its tags', () => {
     expect(crmData({ a: 1 })).toMatch(/^<crm_data>\n[\s\S]*\n<\/crm_data>$/)
-  })
-})
-
-describe('who to call today', () => {
-  const people: Candidate[] = [
-    { id: 'a', name: 'Ana', title: null, company: 'Kapé Kanto', last_contacted: null, overdue_tasks: 2, tasks_today: 0, open_deals: null },
-    { id: 'b', name: 'Ben', title: null, company: null, last_contacted: '2026-11-01', overdue_tasks: 0, tasks_today: 1, open_deals: [] },
-  ]
-
-  it('sends at most 15 people', () => {
-    const many = Array.from({ length: 40 }, (_, i) => ({ ...people[0], id: `p${i}`, name: `Person ${i}` }))
-    const { user } = callListRequest('Blue Road', '2026-12-01', 'USD', many)
-    expect(user).toContain('Person 14')
-    expect(user).not.toContain('Person 15')
-  })
-
-  it('keeps only real people, once each, at most 5, with names from the database', () => {
-    const picks = cleanPicks({ picks: [
-      { id: 'b', reason: 'Task due today.' },
-      { id: 'zzz', reason: 'Made up person' },
-      { id: 'b', reason: 'Twice' },
-      { id: 'a', reason: 'Two overdue follow-ups.' },
-    ] }, people)
-    expect(picks).toEqual([
-      { id: 'b', name: 'Ben', company: null, reason: 'Task due today.' },
-      { id: 'a', name: 'Ana', company: 'Kapé Kanto', reason: 'Two overdue follow-ups.' },
-    ])
-    expect(cleanPicks('not json', people)).toEqual([])
   })
 })

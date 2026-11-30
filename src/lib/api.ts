@@ -4,7 +4,7 @@
  */
 import { supabase } from './supabase'
 import { browserTimezone } from './format'
-import type { AiQuota, AskLink, AskTurn, CallPick, Billing, Plan, PlanId, Report, Subscription, Usage, Activity, ActivityKind, AuditEntry, Contact, ContactInput, Task, TaskInput, CustomField, Deal, DealInput, FieldKind, Stage, Invite, InviteInfo, Member, Organization, OrganizationInput, Role, Workspace } from './types'
+import type { AiChat, AiQuota, AskLink, AskTurn, Billing, Plan, PlanId, Report, Subscription, Usage, Activity, ActivityKind, AuditEntry, Contact, ContactInput, Task, TaskInput, CustomField, Deal, DealInput, FieldKind, Stage, Invite, InviteInfo, Member, Organization, OrganizationInput, Role, Workspace } from './types'
 
 /** Turn Supabase errors into plain messages people can act on. */
 function fail(error: { message: string } | null): never {
@@ -398,11 +398,26 @@ export function aiDraft(workspaceId: string, contactId: string, goal: string) {
   return aiAction<{ subject: string; body: string; quota: AiQuota }>({ action: 'draft', workspace_id: workspaceId, contact_id: contactId, goal })
 }
 
-export function aiCallList(workspaceId: string) {
-  return aiAction<{ picks: CallPick[]; note?: string; quota?: AiQuota }>({ action: 'call_list', workspace_id: workspaceId })
+
+/** "Ask Regulars": a question, in a saved chat (or a new one when chatId is null). */
+export function aiAsk(workspaceId: string, chatId: string | null, question: string) {
+  return aiAction<{ chat_id: string | null; answer: string; links: AskLink[]; quota: AiQuota }>({ action: 'ask', workspace_id: workspaceId, chat_id: chatId, question })
 }
 
-/** "Ask Regulars": a question in your own words, with the last few turns of the conversation. */
-export function aiAsk(workspaceId: string, messages: AskTurn[]) {
-  return aiAction<{ answer: string; links: AskLink[]; quota: AiQuota }>({ action: 'ask', workspace_id: workspaceId, messages })
+/** Your saved chats in this workspace, newest first. Only you can see them. */
+export async function listChats(workspaceId: string): Promise<AiChat[]> {
+  const { data, error } = await supabase.from('ai_chats').select('id, title, updated_at').eq('workspace_id', workspaceId).order('updated_at', { ascending: false })
+  if (error) fail(error)
+  return data as AiChat[]
+}
+
+export async function getChatMessages(chatId: string): Promise<AskTurn[]> {
+  const { data, error } = await supabase.from('ai_messages').select('role, text, links').eq('chat_id', chatId).order('id')
+  if (error) fail(error)
+  return data as AskTurn[]
+}
+
+export async function deleteChat(chatId: string): Promise<void> {
+  const { error } = await supabase.from('ai_chats').delete().eq('id', chatId)
+  if (error) fail(error)
 }

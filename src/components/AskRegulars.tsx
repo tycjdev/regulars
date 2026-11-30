@@ -1,45 +1,55 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
-import { ArrowUp, Contact, MessageCircleQuestion, RotateCcw, SquareKanban } from 'lucide-react'
-import { aiAsk } from '../lib/api'
+import { ArrowUp, Contact, SquareKanban } from 'lucide-react'
+import { aiAsk, getChatMessages } from '../lib/api'
+import type { AskTurn } from '../lib/types'
+import { Alert, Button, Spinner, messageOf } from './ui'
 import { useQuota } from './AiAssist'
-import type { AskLink, AskTurn } from '../lib/types'
-import { Alert, Button, messageOf } from './ui'
 
 const EXAMPLES = [
+  'Who should I call today?',
   'Which deals have gone quiet for 2 weeks?',
   'What closes this month, and how much is it worth?',
-  'Who are my biggest open deals with?',
   'What’s overdue today?',
 ]
 
-type Shown = AskTurn & { links?: AskLink[] }
-
 /**
- * Questions about the business in your own words. The AI answers using read-only lookups that run with your own
- * rights; it can't change anything. The conversation lives only on this page: nothing is saved.
+ * One "Ask Regulars" conversation. The AI answers using read-only lookups that run with your own rights; it can't
+ * change anything. Each question and answer is saved to your chat (only you can see it) until you delete the chat.
  */
-export function AskRegulars({ workspaceId, standalone = false }: { workspaceId: string; standalone?: boolean }) {
+export function AskRegulars({ workspaceId, chatId, onSaved }: { workspaceId: string; chatId: string | null; onSaved: (chatId: string) => void }) {
   const [quota, setQuota] = useQuota(workspaceId)
-  const [turns, setTurns] = useState<Shown[]>([])
+  const [turns, setTurns] = useState<AskTurn[]>([])
+  const [loading, setLoading] = useState(false)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const input = useRef<HTMLInputElement>(null)
+  const justSaved = useRef<string | null>(null)
   const empty = quota !== null && quota.left === 0
+
+  // Open a saved chat, or start empty for a new one. A chat this panel just created already has its turns.
+  useEffect(() => {
+    setError(null)
+    if (!chatId) { setTurns([]); return }
+    if (justSaved.current === chatId) { justSaved.current = null; return }
+    setLoading(true)
+    getChatMessages(chatId).then(setTurns).catch((e) => setError(messageOf(e))).finally(() => setLoading(false))
+  }, [chatId])
 
   async function ask(question: string, e?: FormEvent) {
     e?.preventDefault()
     const q = question.trim()
     if (!q || busy) return
-    const next: Shown[] = [...turns, { role: 'user', text: q }]
-    setTurns(next); setText(''); setBusy(true); setError(null)
+    const before = turns
+    setTurns([...before, { role: 'user', text: q }]); setText(''); setBusy(true); setError(null)
     try {
-      const r = await aiAsk(workspaceId, next.map(({ role, text: t }) => ({ role, text: t })))
-      setTurns([...next, { role: 'assistant', text: r.answer, links: r.links }])
+      const r = await aiAsk(workspaceId, chatId, q)
+      setTurns([...before, { role: 'user', text: q }, { role: 'assistant', text: r.answer, links: r.links }])
       setQuota(r.quota)
+      if (r.chat_id && r.chat_id !== chatId) { justSaved.current = r.chat_id; onSaved(r.chat_id) }
     } catch (err) {
-      setTurns(turns)   // put the question back so it can be sent again
+      setTurns(before)   // put the question back so it can be sent again
       setText(q)
       setError(messageOf(err))
     } finally {
@@ -49,26 +59,23 @@ export function AskRegulars({ workspaceId, standalone = false }: { workspaceId: 
   }
 
   return (
-    <section aria-labelledby="ask-h" className="card mb-6 p-6 sm:p-8">
-      <div className={`flex flex-wrap items-start gap-3 ${standalone ? 'justify-end' : 'justify-between'}`}>
-        {standalone ? <h2 id="ask-h" className="sr-only">Conversation</h2> : (
-          <div className="flex items-center gap-3">
-            <span className="inline-flex h-12 w-12 items-center justify-center rounded-[14px] bg-brand text-white"><MessageCircleQuestion size={22} aria-hidden="true" /></span>
-            <div>
-              <h2 id="ask-h" className="text-lg font-bold">Ask Regulars</h2>
-              <p className="text-sm text-sub">Ask about your customers, deals and tasks in your own words. Each question uses one AI request.</p>
-            </div>
-          </div>
-        )}
-        {turns.length > 0 && (
-          <Button type="button" variant="ghost" size="sm" onClick={() => { setTurns([]); setError(null) }} disabled={busy}>
-            <RotateCcw size={15} aria-hidden="true" />New question
-          </Button>
-        )}
-      </div>
-
-      {turns.length > 0 && (
-        <ol className={`space-y-4 ${standalone && turns.length ? '' : 'mt-5'}`} aria-label="Conversation" aria-live="polite">
+    <section aria-label="Conversation" className="card flex min-h-[28rem] flex-col p-5 sm:p-7">
+      {loading ? <div className="flex flex-1 items-center justify-center"><Spinner label="Opening chat" /></div> : (
+        <ol className="flex-1 space-y-4" aria-label="Messages" aria-live="polite">
+          {turns.length === 0 && !busy && (
+            <li className="py-6 text-center">
+              <p className="text-lg font-bold text-ink">What would you like to know?</p>
+              <p className="mt-1 text-sm text-sub">Ask about your customers, deals and tasks. Try one of these:</p>
+              <div className="mt-4 flex flex-wrap justify-center gap-2" aria-label="Example questions">
+                {EXAMPLES.map((q) => (
+                  <button key={q} type="button" disabled={busy || empty} onClick={() => ask(q)}
+                    className="rounded-full border-2 border-line bg-white px-3 py-1.5 text-xs font-semibold text-sub hover:border-brand/40 hover:text-brand disabled:opacity-50">
+                    {q}
+                  </button>
+                ))}
+              </div>
+            </li>
+          )}
           {turns.map((t, i) => (
             <li key={i} className={t.role === 'user' ? 'flex justify-end' : ''}>
               {t.role === 'user' ? (
@@ -101,23 +108,13 @@ export function AskRegulars({ workspaceId, standalone = false }: { workspaceId: 
         {empty && !error && <Alert tone="info">You’ve used today’s AI requests. They reset at midnight in your workspace’s timezone.</Alert>}
         <form onSubmit={(e) => ask(text, e)} className="flex items-center gap-2">
           <label htmlFor="ask-input" className="sr-only">Your question</label>
-          <input id="ask-input" ref={input} value={text} onChange={(e) => setText(e.target.value)} maxLength={500} disabled={busy || empty}
+          <input id="ask-input" ref={input} value={text} onChange={(e) => setText(e.target.value)} maxLength={500} disabled={busy || empty || loading}
             placeholder={turns.length ? 'Ask a follow-up…' : 'e.g. Which deals have gone quiet for 2 weeks?'}
             className="min-w-0 flex-1 rounded-xl border-2 border-line bg-white px-4 py-3 text-[15px] font-medium text-ink outline-none placeholder:text-mute/70 hover:border-ink/20 focus:border-brand focus:ring-4 focus:ring-brand/15 disabled:bg-soft" />
-          <Button type="submit" disabled={busy || empty || !text.trim()} aria-label="Ask"><ArrowUp size={18} aria-hidden="true" /></Button>
+          <Button type="submit" disabled={busy || empty || loading || !text.trim()} aria-label="Ask"><ArrowUp size={18} aria-hidden="true" /></Button>
         </form>
-        {turns.length === 0 && (
-          <div className="flex flex-wrap gap-2" aria-label="Example questions">
-            {EXAMPLES.map((q) => (
-              <button key={q} type="button" disabled={busy || empty} onClick={() => ask(q)}
-                className="rounded-full border-2 border-line bg-white px-3 py-1.5 text-xs font-semibold text-sub hover:border-brand/40 hover:text-brand disabled:opacity-50">
-                {q}
-              </button>
-            ))}
-          </div>
-        )}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs text-mute">AI can make mistakes. It can only read your data, never change it, and nothing you ask is saved.</p>
+          <p className="text-xs text-mute">AI can make mistakes. It can only read your data, never change it. Your chats are private to you.</p>
           {quota && <p className="font-mono text-[11px] font-semibold text-mute">{quota.left} OF {quota.limit} AI REQUESTS LEFT TODAY</p>}
         </div>
       </div>

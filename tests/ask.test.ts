@@ -1,6 +1,6 @@
 // @vitest-environment node
 /** M9 "Ask Regulars": the AI's lookups are read-only, small, and filtered in code; the conversation is short. */
-import { ASK_TOOLS, MAX_ROWS, MAX_TURNS, cleanHistory, cleanQuery, filterDeals, filterTasks, mentioned, toolResult, type DealRow } from '../supabase/functions/_shared/ask'
+import { ASK_TOOLS, MAX_ROWS, MAX_TURNS, chatTitle, cleanHistory, cleanQuery, filterDeals, filterTasks, mentioned, toolResult, type DealRow } from '../supabase/functions/_shared/ask'
 
 const TODAY = '2026-12-01'
 const deal = (over: Partial<DealRow>): DealRow => ({
@@ -10,7 +10,7 @@ const deal = (over: Partial<DealRow>): DealRow => ({
 
 describe('the lookups the AI can use', () => {
   it('can only read: no lookup adds, changes or deletes anything', () => {
-    expect(ASK_TOOLS.map((t) => t.name)).toEqual(['search_contacts', 'get_contact', 'list_deals', 'list_tasks', 'business_report'])
+    expect(ASK_TOOLS.map((t) => t.name)).toEqual(['search_contacts', 'get_contact', 'list_deals', 'list_tasks', 'people_to_call', 'business_report'])
   })
 
   it('search words cannot inject filter syntax', () => {
@@ -96,5 +96,14 @@ describe('links in the answer', () => {
       { kind: 'contact' as const, id: 'c1', name: 'Maria Santos' },
     ]
     expect(mentioned('Call Maria Santos about the office coffee deal.', seen)).toEqual([seen[0], seen[2]])
+  })
+})
+
+describe('saved chat names', () => {
+  it('a chat is named after its first question, cut at a word', () => {
+    expect(chatTitle('  Who should   I call today? ')).toBe('Who should I call today?')
+    const long = chatTitle('Which of my open deals with hotels and restaurants in Makati have not changed for more than two weeks now?')
+    expect(long.length).toBeLessThanOrEqual(81)
+    expect(long.endsWith('…')).toBe(true)
   })
 })

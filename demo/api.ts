@@ -330,24 +330,30 @@ export async function aiDraft(_ws: string, contactId: string, goal: string) {
   ].join('\n')
   return aiWait({ quota: spend(), subject: aim ? `Quick follow-up: ${aim.slice(0, 60)}` : 'Following up from The Corner Café', body })
 }
-export async function aiCallList(wsId: string) {
+type DemoChat = { id: string; title: string; updated_at: string; messages: { role: 'user' | 'assistant'; text: string; links?: { kind: 'contact' | 'deal'; id: string; name: string }[] }[] }
+const CHATS = 'regulars-demo-chats'
+const loadChats = (): DemoChat[] => JSON.parse(localStorage.getItem(CHATS) ?? '[]')
+const saveChats = (c: DemoChat[]) => localStorage.setItem(CHATS, JSON.stringify(c))
+export const listChats = async () => wait(loadChats().map(({ id, title, updated_at }) => ({ id, title, updated_at })).sort((a, b) => b.updated_at.localeCompare(a.updated_at)))
+export const getChatMessages = async (chatId: string) => wait(loadChats().find((c) => c.id === chatId)?.messages ?? [])
+export const deleteChat = async (chatId: string) => { saveChats(loadChats().filter((c) => c.id !== chatId)); return wait(undefined) }
+export async function aiAsk(wsId: string, chatId: string | null, question: string) {
   const db = load()
-  const byName = (n: string) => db.contacts.find((x) => x.workspace_id === wsId && x.name === n)
-  const picks = [
-    ['Ana Santos', 'The office coffee proposal closes next week and you haven’t spoken since the tasting.'],
-    ['Maya Reyes', 'Sunrise Hotel’s breakfast deal has been in Contacted for 12 days; a quick call keeps it warm.'],
-    ['Leo Cruz', 'His bulk beans proposal is waiting, and a follow-up task is overdue.'],
-  ].flatMap(([n, reason]) => { const c = byName(n); return c ? [{ id: c.id, name: c.name, company: db.orgs.find((o) => o.id === c.organization_id)?.name ?? null, reason }] : [] })
-  return aiWait({ picks, quota: spend() })
-}
-export async function aiAsk(wsId: string, messages: { role: string; text: string }[]) {
-  const db = load()
-  const q = messages[messages.length - 1]?.text.toLowerCase() ?? ''
+  const q = question.toLowerCase()
   const ana = db.contacts.find((c) => c.workspace_id === wsId && c.name === 'Ana Santos')
   const maya = db.contacts.find((c) => c.workspace_id === wsId && c.name === 'Maya Reyes')
-  const answer = q.includes('overdue')
-    ? 'Two follow-ups are overdue:\n• Call Ana Santos about the office coffee proposal (2 days late)\n• Send Leo Cruz the bulk beans price list (yesterday)'
-    : 'Two open deals have gone quiet for more than 2 weeks:\n• Breakfast pastries for Sunrise Hotel, ₱26,500, with Maya Reyes: no change in 16 days\n• Weekly office coffee for Northside Dental, ₱18,000, with Ana Santos: no change in 15 days\n\nTogether that’s ₱44,500. A quick call to each this week would keep them warm.'
-  const links = [ana, maya].filter(Boolean).map((c) => ({ kind: 'contact' as const, id: c!.id, name: c!.name }))
-  return aiWait({ answer, links, quota: spend() })
+  const leo = db.contacts.find((c) => c.workspace_id === wsId && c.name === 'Leo Cruz')
+  const answer = q.includes('call')
+    ? ['Three people are worth a call today:', '• Ana Santos (Northside Dental): the office coffee proposal closes next week and you haven’t spoken since the tasting.', '• Maya Reyes (Sunrise Hotel): the breakfast deal has been in Contacted for 16 days.', '• Leo Cruz: his bulk beans proposal is waiting, and a follow-up task is overdue.'].join('\n')
+    : q.includes('overdue')
+      ? ['Two follow-ups are overdue:', '• Call Ana Santos about the office coffee proposal (2 days late)', '• Send Leo Cruz the bulk beans price list (yesterday)'].join('\n')
+      : ['Two open deals have gone quiet for more than 2 weeks:', '• Breakfast pastries for Sunrise Hotel, ₱26,500, with Maya Reyes: no change in 16 days', '• Weekly office coffee for Northside Dental, ₱18,000, with Ana Santos: no change in 15 days', '', 'Together that’s ₱44,500. A quick call to each this week would keep them warm.'].join('\n')
+  const links = [ana, maya, leo].filter((c) => c && answer.includes(c.name)).map((c) => ({ kind: 'contact' as const, id: c!.id, name: c!.name }))
+  const chats = loadChats()
+  let chat = chatId ? chats.find((c) => c.id === chatId) : undefined
+  if (!chat) { chat = { id: `chat-${Date.now()}`, title: question.slice(0, 80), updated_at: '', messages: [] }; chats.push(chat) }
+  chat.messages.push({ role: 'user', text: question }, { role: 'assistant', text: answer, links })
+  chat.updated_at = new Date().toISOString()
+  saveChats(chats)
+  return aiWait({ chat_id: chat.id, answer, links, quota: spend() })
 }
