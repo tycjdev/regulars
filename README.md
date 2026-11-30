@@ -23,8 +23,8 @@ The full checklist, ticked off as each piece ships, is on the live roadmap: **[c
 | M6 | Roles, audit log & security pass (OWASP, rate limits, bot check) | ✅ Done |
 | M7 | Billing (Free and Pro, $9 per user, Paddle) | ✅ Done |
 | M8 | Reports & dashboard (pipeline, wins, win rate, deals by stage, new contacts) | ✅ Done |
-| M9 | AI helpers | ⏳ Next |
-| M10 | Polish: deal owners, forecasts, lost reasons, web-to-lead form, mobile, onboarding, help center | |
+| M9 | AI helpers (contact summaries, follow-up drafts, Ask Regulars chat with saved chats, hard daily cost caps) | ✅ Done |
+| M10 | Polish: deal owners, forecasts, lost reasons, web-to-lead form, mobile, onboarding, help center | ⏳ Next |
 | M11 | Launch: self-hosting docs, monitoring, backup kit | |
 
 ▶ Episode 1 (M0–M3): https://youtu.be/BDO4pfKwZxk

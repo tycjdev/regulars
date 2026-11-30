@@ -8,7 +8,7 @@ import { Alert, Button, PageHeader, messageOf } from '../../components/ui'
 import { AskRegulars } from '../../components/AskRegulars'
 import { shortDate } from '../../lib/format'
 
-/** Ask AI: questions about the business in your own words. Chats are saved, private to you, until you delete them. */
+/** Ask Regulars: questions about the business in your own words. Chats are saved, private to each person, within the limits in ai_settings. */
 export default function Ask() {
   const { workspace } = useWorkspace()
   const [params, setParams] = useSearchParams()
@@ -68,7 +68,7 @@ export default function Ask() {
 
   return (
     <div>
-      <PageHeader eyebrow="// Ask AI" title="Ask" highlight="Regulars"
+      <PageHeader eyebrow="// AI assistant" title="Ask" highlight="Regulars"
         subtitle="Ask about your customers, deals and tasks in your own words. Each question uses one AI request."
         actions={<Button type="button" onClick={() => open(null)}><Plus size={16} aria-hidden="true" />New chat</Button>} />
       {error && <div className="mb-5"><Alert>{error}</Alert></div>}

@@ -12,7 +12,7 @@ const FEATURES = [
   { icon: BellRing, title: 'Tasks & reminders', text: 'Never forget a follow-up. Reminders land in your inbox.', when: 'M4' },
   { icon: ShieldCheck, title: 'Your data, kept separate', text: 'Each company’s data is locked to that company by the database itself.', when: 'M1' },
   { icon: FileSpreadsheet, title: 'Import & export', text: 'Bring your spreadsheet in, take your data out. It’s yours.', when: 'M5' },
-  { icon: Sparkles, title: 'AI helpers', text: 'Summarize a customer’s history or draft a follow-up in one click.', when: 'M9' },
+  { icon: Sparkles, title: 'AI helpers', text: 'Summarize a customer, draft a follow-up, or ask about your business in plain words.', when: 'M9' },
 ]
 
 function ExternalLink({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) {
