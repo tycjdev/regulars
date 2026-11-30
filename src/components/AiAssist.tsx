@@ -15,9 +15,18 @@ function QuotaNote({ quota }: { quota: AiQuota | null }) {
   )
 }
 
-function useQuota(workspaceId: string) {
-  const [quota, setQuota] = useState<AiQuota | null>(null)
-  useEffect(() => { getAiQuota(workspaceId).then(setQuota).catch(() => setQuota(null)) }, [workspaceId])
+/** Today's AI allowance, kept the same in every AI card on the page: a new count from one card updates them all. */
+const QUOTA_EVENT = 'regulars:ai-quota'
+// eslint-disable-next-line react-refresh/only-export-components
+export function useQuota(workspaceId: string) {
+  const [quota, setLocal] = useState<AiQuota | null>(null)
+  useEffect(() => {
+    getAiQuota(workspaceId).then(setLocal).catch(() => setLocal(null))
+    const onQuota = (e: Event) => setLocal((e as CustomEvent<AiQuota>).detail)
+    window.addEventListener(QUOTA_EVENT, onQuota)
+    return () => window.removeEventListener(QUOTA_EVENT, onQuota)
+  }, [workspaceId])
+  const setQuota = (q: AiQuota) => window.dispatchEvent(new CustomEvent(QUOTA_EVENT, { detail: q }))
   return [quota, setQuota] as const
 }
 

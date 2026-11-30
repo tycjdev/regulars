@@ -3,21 +3,26 @@
  *   - summary:   a short summary of one contact, from their timeline, tasks and deals
  *   - draft:     a follow-up email to one contact, with an optional goal ("chase the proposal")
  *   - call_list: up to 5 people worth calling today, with a reason each
+ *   - ask:       a question about the business in your own words; the AI answers using read-only lookups
  *
  * The data is read with the caller's own rights (row level security), so the AI only ever sees what that person can
- * see. Before every request the database reserves one from the workspace's daily allowance and the app-wide
- * ceiling (ai_take); afterwards the real token cost is recorded (ai_done).
+ * see, and it can never change anything. Before every request the database reserves one from the workspace's daily
+ * allowance and the app-wide ceiling (ai_take); afterwards the real token cost is recorded (ai_done).
  *
  * Secrets (Supabase → Edge Functions → Secrets): ANTHROPIC_API_KEY. Without it, the AI helpers say they're resting.
  * The Anthropic account is prepaid with auto-reload off: when the balance is empty, requests fail and nothing is billed.
  */
 import Anthropic from 'npm:@anthropic-ai/sdk@1.14.0'
-import { createClient } from 'npm:@supabase/supabase-js@2'
+import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { publishableKey, secretKey } from '../_shared/keys.ts'
 import {
   AI_ACTIONS, CALL_LIST_SCHEMA, DRAFT_SCHEMA, MAX_ACTIVITIES, MAX_OUTPUT_TOKENS, MODEL,
-  type AiAction, type Candidate, type ContactFacts, callListRequest, cleanPicks, draftRequest, summaryRequest,
+  type AiAction, type Candidate, type ContactFacts, callListRequest, cleanPicks, draftRequest, summaryRequest, trimFacts,
 } from '../_shared/ai.ts'
+import {
+  ASK_TOOLS, MAX_ROUNDS, MAX_ROWS, askSystem, cleanHistory, cleanQuery, filterDeals, filterTasks, isAskTool, mentioned, toolResult,
+  type DealRow, type Seen, type TaskRow,
+} from '../_shared/ask.ts'
 
 const ORIGINS = ['https://crm.tycj.dev', 'http://localhost:5174']
 const RESTING = 'AI helpers are resting for now. Everything else works as usual; please try again later.'
@@ -34,6 +39,94 @@ function cors(req: Request): Record<string, string> {
 }
 
 const dayIn = (tz: string) => new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date())
+type Ws = { name: string; timezone: string; currency: string }
+
+/** One contact's details, timeline, tasks and deals, read as the user. */
+async function contactFacts(db: SupabaseClient, ws: string, workspace: Ws, today: string, id: string): Promise<ContactFacts | null> {
+  const { data: c } = await db.from('contacts')
+    .select('id, name, title, email, notes, tags, created_at, organizations(name)').eq('id', id).eq('workspace_id', ws).maybeSingle()
+  if (!c) return null
+  const [acts, count, tasks, deals] = await Promise.all([
+    db.from('activities').select('kind, body, occurred_at').eq('contact_id', id).order('occurred_at', { ascending: false }).limit(MAX_ACTIVITIES),
+    db.from('activities').select('id', { count: 'exact', head: true }).eq('contact_id', id),
+    db.from('tasks').select('title, due_on, done_at').eq('contact_id', id).order('due_on', { nullsFirst: false }).limit(20),
+    db.from('deals').select('title, value, expected_close, pipeline_stages(name, kind)').eq('contact_id', id).limit(10),
+  ])
+  const org = c.organizations as unknown as { name: string } | null
+  return {
+    workspace: workspace.name, today, currency: workspace.currency,
+    contact: { name: c.name, title: c.title, email: c.email, company: org?.name ?? null, tags: c.tags ?? [], notes: c.notes, added: String(c.created_at).slice(0, 10) },
+    activities: (acts.data ?? []).map((a) => ({ kind: a.kind, body: a.body, occurred_at: String(a.occurred_at).slice(0, 10) })),
+    activityCount: count.count ?? 0,
+    tasks: (tasks.data ?? []).map((t) => ({ title: t.title, due_on: t.due_on, done: !!t.done_at })),
+    deals: (deals.data ?? []).map((d) => {
+      const s = d.pipeline_stages as unknown as { name: string; kind: string } | null
+      return { title: d.title, value: d.value === null ? null : Number(d.value), stage: s?.name ?? '', status: s?.kind ?? 'open', expected_close: d.expected_close }
+    }),
+  }
+}
+
+/** Run one read-only lookup for "Ask Regulars". Returns what the model sees, and remembers names for links. */
+async function runLookup(db: SupabaseClient, ws: string, workspace: Ws, today: string, me: string, name: string, input: Record<string, unknown>, seen: Seen[]): Promise<unknown> {
+  if (name === 'search_contacts') {
+    const q = cleanQuery(input.query)
+    if (!q) return { error: 'Give a name, company, email or tag to search for.' }
+    const like = `%${q}%`
+    const [people, orgs, tagged] = await Promise.all([
+      db.from('contacts').select('id, name, title, email, tags, organizations(name)').eq('workspace_id', ws)
+        .or(`name.ilike.${like},email.ilike.${like},title.ilike.${like}`).limit(MAX_ROWS),
+      db.from('organizations').select('id').eq('workspace_id', ws).ilike('name', like).limit(10),
+      db.from('contacts').select('id, name, title, email, tags, organizations(name)').eq('workspace_id', ws).contains('tags', [q.toLowerCase()]).limit(MAX_ROWS),
+    ])
+    const orgIds = (orgs.data ?? []).map((o) => o.id)
+    const atOrgs = orgIds.length
+      ? (await db.from('contacts').select('id, name, title, email, tags, organizations(name)').eq('workspace_id', ws).in('organization_id', orgIds).limit(MAX_ROWS)).data ?? []
+      : []
+    const all = new Map<string, Record<string, unknown>>()
+    for (const c of [...(people.data ?? []), ...atOrgs, ...(tagged.data ?? [])]) {
+      if (all.size >= MAX_ROWS || all.has(c.id)) continue
+      const org = c.organizations as unknown as { name: string } | null
+      all.set(c.id, { id: c.id, name: c.name, title: c.title, email: c.email, company: org?.name ?? null, tags: c.tags })
+      seen.push({ kind: 'contact', id: c.id, name: c.name })
+    }
+    return { found: all.size, contacts: [...all.values()] }
+  }
+  if (name === 'get_contact') {
+    const f = await contactFacts(db, ws, workspace, today, String(input.contact_id ?? ''))
+    if (!f) return { error: 'No contact with that id. Use search_contacts to find the right id.' }
+    seen.push({ kind: 'contact', id: String(input.contact_id), name: f.contact.name })
+    const t = trimFacts(f)
+    return { contact: t.contact, timeline: t.activities, timeline_total: f.activityCount, tasks: t.tasks, deals: t.deals }
+  }
+  if (name === 'list_deals') {
+    const { data } = await db.from('deals')
+      .select('id, title, value, expected_close, closed_at, updated_at, pipeline_stages(name, kind), contacts(name), organizations(name)')
+      .eq('workspace_id', ws).order('updated_at', { ascending: false }).limit(1000)
+    const rows: DealRow[] = (data ?? []).map((d) => {
+      const s = d.pipeline_stages as unknown as { name: string; kind: 'open' | 'won' | 'lost' } | null
+      return {
+        id: d.id, title: d.title, value: d.value === null ? null : Number(d.value), stage: s?.name ?? '', kind: s?.kind ?? 'open',
+        contact: (d.contacts as unknown as { name: string } | null)?.name ?? null, company: (d.organizations as unknown as { name: string } | null)?.name ?? null,
+        expected_close: d.expected_close, closed_at: d.closed_at, updated_at: d.updated_at,
+      }
+    })
+    const result = filterDeals(rows, input, today)
+    for (const d of result.deals) seen.push({ kind: 'deal', id: d.id, name: d.title })
+    return result
+  }
+  if (name === 'list_tasks') {
+    const { data } = await db.from('tasks').select('title, due_on, done_at, assignee_id, contacts(name)').eq('workspace_id', ws)
+      .order('due_on', { nullsFirst: false }).limit(1000)
+    const rows: TaskRow[] = (data ?? []).map((t) => ({
+      title: t.title, due_on: t.due_on, done_at: t.done_at, contact: (t.contacts as unknown as { name: string } | null)?.name ?? null,
+      assignee: t.assignee_id === null ? null : t.assignee_id === me ? 'you' : 'a teammate',
+    }))
+    return filterTasks(rows, String(input.when ?? 'all'), today)
+  }
+  // business_report
+  const { data, error } = await db.rpc('workspace_report', { ws })
+  return error ? { error: 'The report is not available right now.' } : data
+}
 
 Deno.serve(async (req) => {
   const headers = cors(req)
@@ -48,8 +141,9 @@ Deno.serve(async (req) => {
   })
   const { data: auth } = await asUser.auth.getUser()
   if (!auth.user) return reply({ error: 'Please log in again.' }, 401)
+  const me = auth.user.id
 
-  let body: { action?: string; workspace_id?: string; contact_id?: string; goal?: string }
+  let body: { action?: string; workspace_id?: string; contact_id?: string; goal?: string; messages?: unknown }
   try { body = await req.json() } catch { return reply({ error: 'Bad request' }, 400) }
   const action = body.action as AiAction
   if (!AI_ACTIONS.includes(action)) return reply({ error: 'Unknown AI action.' }, 400)
@@ -60,62 +154,118 @@ Deno.serve(async (req) => {
   if (!workspace) return reply({ error: 'Workspace not found.' }, 404)
   const today = dayIn(workspace.timezone)
 
-  let request: { system: string; user: string }
+  let request: { system: string; user: string } | null = null
   let candidates: Candidate[] = []
-  if (action === 'call_list') {
+  const history = action === 'ask' ? cleanHistory(body.messages) : null
+  if (action === 'ask') {
+    if (!history) return reply({ error: 'Type a question first.' }, 400)
+  } else if (action === 'call_list') {
     const { data, error } = await asUser.rpc('call_candidates', { ws })
     if (error) return reply({ error: 'Could not read your contacts. Please try again.' }, 500)
     candidates = (data ?? []) as Candidate[]
     if (!candidates.length) return reply({ picks: [], note: 'Nobody needs a call today: no tasks due and no open deals waiting.' })
     request = callListRequest(workspace.name, today, workspace.currency, candidates)
   } else {
-    const id = body.contact_id ?? ''
-    const { data: c } = await asUser.from('contacts')
-      .select('id, name, title, email, notes, tags, created_at, organizations(name)').eq('id', id).eq('workspace_id', ws).maybeSingle()
-    if (!c) return reply({ error: 'Contact not found.' }, 404)
-    const [acts, count, tasks, deals] = await Promise.all([
-      asUser.from('activities').select('kind, body, occurred_at').eq('contact_id', id).order('occurred_at', { ascending: false }).limit(MAX_ACTIVITIES),
-      asUser.from('activities').select('id', { count: 'exact', head: true }).eq('contact_id', id),
-      asUser.from('tasks').select('title, due_on, done_at').eq('contact_id', id).order('due_on', { nullsFirst: false }).limit(20),
-      asUser.from('deals').select('title, value, expected_close, pipeline_stages(name, kind)').eq('contact_id', id).limit(10),
-    ])
-    const org = c.organizations as unknown as { name: string } | null
-    const facts: ContactFacts = {
-      workspace: workspace.name, today, currency: workspace.currency,
-      contact: { name: c.name, title: c.title, email: c.email, company: org?.name ?? null, tags: c.tags ?? [], notes: c.notes, added: String(c.created_at).slice(0, 10) },
-      activities: (acts.data ?? []).map((a) => ({ kind: a.kind, body: a.body, occurred_at: String(a.occurred_at).slice(0, 10) })),
-      activityCount: count.count ?? 0,
-      tasks: (tasks.data ?? []).map((t) => ({ title: t.title, due_on: t.due_on, done: !!t.done_at })),
-      deals: (deals.data ?? []).map((d) => {
-        const s = d.pipeline_stages as unknown as { name: string; kind: string } | null
-        return { title: d.title, value: d.value === null ? null : Number(d.value), stage: s?.name ?? '', status: s?.kind ?? 'open', expected_close: d.expected_close }
-      }),
-    }
+    const facts = await contactFacts(asUser, ws, workspace, today, body.contact_id ?? '')
+    if (!facts) return reply({ error: 'Contact not found.' }, 404)
     request = action === 'summary' ? summaryRequest(facts) : draftRequest(facts, body.goal ?? null)
   }
 
   // ---- reserve one request from the daily allowance (the database says no when the cap is reached)
   const admin = createClient(url, secretKey(), { auth: { persistSession: false } })
-  const { data: reqId, error: capError } = await admin.rpc('ai_take', { ws, uid: auth.user.id, act: action })
+  const { data: reqId, error: capError } = await admin.rpc('ai_take', { ws, uid: me, act: action })
   if (capError) return reply({ error: capError.message }, 429)
-  const done = (ok: boolean, inTok = 0, outTok = 0) =>
-    admin.rpc('ai_done', { req: reqId, success: ok, mdl: MODEL, tokens_in: inTok, tokens_out: outTok })
+  let usedIn = 0
+  let usedOut = 0
+  let cacheRead = 0
+  let cacheWrite = 0
+  const done = (ok: boolean) => admin.rpc('ai_done', {
+    req: reqId, success: ok, mdl: MODEL, tokens_in: usedIn, tokens_out: usedOut, cache_read: cacheRead, cache_write: cacheWrite,
+  })
 
   const apiKey = Deno.env.get('ANTHROPIC_API_KEY')
   if (!apiKey) { await done(false); return reply({ error: RESTING }, 503) }
-
-  // ---- ask the model
   const client = new Anthropic({ apiKey, maxRetries: 1, timeout: 45_000 })
-  const format = action === 'draft' ? DRAFT_SCHEMA : action === 'call_list' ? CALL_LIST_SCHEMA : null
-  let msg: Anthropic.Message
+
   try {
-    msg = await client.messages.create({
+    // ---- "Ask Regulars": the model asks for lookups, Regulars runs them read-only, at most MAX_ROUNDS times
+    if (action === 'ask') {
+      const messages: Anthropic.MessageParam[] = history!.map((t) => ({ role: t.role, content: t.text }))
+      const seen: Seen[] = []
+      let answer = ''
+      for (let round = 0; ; round++) {
+        const last = round >= MAX_ROUNDS
+        const msg = await client.messages.create({
+          model: MODEL,
+          max_tokens: MAX_OUTPUT_TOKENS,
+          output_config: { effort: 'low' },
+          system: askSystem(workspace.name, today, workspace.currency),
+          tools: ASK_TOOLS as unknown as Anthropic.Tool[],
+          tool_choice: last ? { type: 'none' } : { type: 'auto' },   // the last round must answer with what it has
+          messages,
+          // Each round re-sends everything before it; caching lets the next round read that part back cheaply.
+          cache_control: { type: 'ephemeral' },
+        })
+        usedIn += msg.usage.input_tokens
+        usedOut += msg.usage.output_tokens
+        cacheRead += msg.usage.cache_read_input_tokens ?? 0
+        cacheWrite += msg.usage.cache_creation_input_tokens ?? 0
+        if (msg.stop_reason === 'refusal') {
+          await done(false)
+          return reply({ error: 'The AI could not help with this question. Try asking it another way.' }, 422)
+        }
+        const calls = msg.content.filter((b): b is Anthropic.ToolUseBlock => b.type === 'tool_use')
+        if (msg.stop_reason !== 'tool_use' || !calls.length || last) {
+          answer = msg.content.filter((b): b is Anthropic.TextBlock => b.type === 'text').map((b) => b.text).join('').trim()
+          break
+        }
+        messages.push({ role: 'assistant', content: msg.content })
+        const results: Anthropic.ToolResultBlockParam[] = []
+        for (const call of calls.slice(0, 4)) {
+          const input = (call.input ?? {}) as Record<string, unknown>
+          const out = isAskTool(call.name)
+            ? await runLookup(asUser, ws, workspace, today, me, call.name, input, seen).catch(() => ({ error: 'That lookup failed.' }))
+            : { error: 'Unknown lookup.' }
+          results.push({ type: 'tool_result', tool_use_id: call.id, content: toolResult(out) })
+        }
+        // Every tool_use needs a result, even ones past the per-round limit.
+        for (const call of calls.slice(4)) results.push({ type: 'tool_result', tool_use_id: call.id, content: 'Skipped: too many lookups at once.', is_error: true })
+        messages.push({ role: 'user', content: results })
+      }
+      await done(true)
+      const { data: quota } = await asUser.rpc('ai_quota', { ws })
+      if (!answer) return reply({ error: 'The AI came back without an answer. Please try asking again.' }, 502)
+      return reply({ answer, links: mentioned(answer, seen), quota })
+    }
+
+    // ---- summary, draft, call list: one request each
+    const format = action === 'draft' ? DRAFT_SCHEMA : action === 'call_list' ? CALL_LIST_SCHEMA : null
+    const msg = await client.messages.create({
       model: MODEL,
       max_tokens: MAX_OUTPUT_TOKENS,
       output_config: format ? { effort: 'low', format: { type: 'json_schema', schema: format } } : { effort: 'low' },
-      system: request.system,
-      messages: [{ role: 'user', content: request.user }],
+      system: request!.system,
+      messages: [{ role: 'user', content: request!.user }],
     })
+    usedIn = msg.usage.input_tokens
+    usedOut = msg.usage.output_tokens
+    if (msg.stop_reason === 'refusal') {
+      await done(false)
+      return reply({ error: 'The AI could not help with this one. Try rewording the goal.' }, 422)
+    }
+    const text = msg.content.filter((b): b is Anthropic.TextBlock => b.type === 'text').map((b) => b.text).join('').trim()
+    await done(true)
+    const { data: quota } = await asUser.rpc('ai_quota', { ws })
+
+    if (action === 'summary') return reply({ text, quota })
+    let parsed: unknown = null
+    try { parsed = JSON.parse(text) } catch { /* handled below */ }
+    if (action === 'draft') {
+      const d = parsed as { subject?: unknown; body?: unknown } | null
+      if (typeof d?.subject !== 'string' || typeof d?.body !== 'string') return reply({ error: 'The AI reply came back incomplete. Please try again.' }, 502)
+      return reply({ subject: d.subject, body: d.body, quota })
+    }
+    return reply({ picks: cleanPicks(parsed, candidates), quota })
   } catch (err) {
     // An empty prepaid balance, an outage or a timeout all end here. Not counted against the workspace.
     if (err instanceof Anthropic.APIError) console.error('AI request failed', err.status, err.message)
@@ -123,24 +273,4 @@ Deno.serve(async (req) => {
     await done(false)
     return reply({ error: RESTING }, 503)
   }
-
-  const usedIn = msg.usage.input_tokens
-  const usedOut = msg.usage.output_tokens
-  if (msg.stop_reason === 'refusal') {
-    await done(false, usedIn, usedOut)
-    return reply({ error: 'The AI could not help with this one. Try rewording the goal.' }, 422)
-  }
-  const text = msg.content.filter((b) => b.type === 'text').map((b) => (b as Anthropic.TextBlock).text).join('').trim()
-  await done(true, usedIn, usedOut)
-  const { data: quota } = await asUser.rpc('ai_quota', { ws })
-
-  if (action === 'summary') return reply({ text, quota })
-  let parsed: unknown = null
-  try { parsed = JSON.parse(text) } catch { /* handled below */ }
-  if (action === 'draft') {
-    const d = parsed as { subject?: unknown; body?: unknown } | null
-    if (typeof d?.subject !== 'string' || typeof d?.body !== 'string') return reply({ error: 'The AI reply came back incomplete. Please try again.' }, 502)
-    return reply({ subject: d.subject, body: d.body, quota })
-  }
-  return reply({ picks: cleanPicks(parsed, candidates), quota })
 })

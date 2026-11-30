@@ -5,7 +5,7 @@ import type { Member, Workspace } from '../../lib/types'
 import { buildRows } from '../../lib/importRows'
 
 const api = vi.hoisted(() => ({
-  getAiQuota: vi.fn(async () => ({ used: 2, limit: 10, left: 8 })), aiSummary: vi.fn(), aiDraft: vi.fn(), aiCallList: vi.fn(),
+  getAiQuota: vi.fn(async () => ({ used: 2, limit: 10, left: 8 })), aiSummary: vi.fn(), aiDraft: vi.fn(), aiCallList: vi.fn(), aiAsk: vi.fn(),
   listWorkspaces: vi.fn(),
   listMembers: vi.fn(),
   listFields: vi.fn(),

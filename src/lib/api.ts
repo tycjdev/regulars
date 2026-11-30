@@ -4,7 +4,7 @@
  */
 import { supabase } from './supabase'
 import { browserTimezone } from './format'
-import type { AiQuota, CallPick, Billing, Plan, PlanId, Report, Subscription, Usage, Activity, ActivityKind, AuditEntry, Contact, ContactInput, Task, TaskInput, CustomField, Deal, DealInput, FieldKind, Stage, Invite, InviteInfo, Member, Organization, OrganizationInput, Role, Workspace } from './types'
+import type { AiQuota, AskLink, AskTurn, CallPick, Billing, Plan, PlanId, Report, Subscription, Usage, Activity, ActivityKind, AuditEntry, Contact, ContactInput, Task, TaskInput, CustomField, Deal, DealInput, FieldKind, Stage, Invite, InviteInfo, Member, Organization, OrganizationInput, Role, Workspace } from './types'
 
 /** Turn Supabase errors into plain messages people can act on. */
 function fail(error: { message: string } | null): never {
@@ -400,4 +400,9 @@ export function aiDraft(workspaceId: string, contactId: string, goal: string) {
 
 export function aiCallList(workspaceId: string) {
   return aiAction<{ picks: CallPick[]; note?: string; quota?: AiQuota }>({ action: 'call_list', workspace_id: workspaceId })
+}
+
+/** "Ask Regulars": a question in your own words, with the last few turns of the conversation. */
+export function aiAsk(workspaceId: string, messages: AskTurn[]) {
+  return aiAction<{ answer: string; links: AskLink[]; quota: AiQuota }>({ action: 'ask', workspace_id: workspaceId, messages })
 }

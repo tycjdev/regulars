@@ -14,8 +14,8 @@ export const MAX_TEXT = 500
 export const MAX_NOTES = 1500
 export const MAX_OUTPUT_TOKENS = 1500
 
-export type AiAction = 'summary' | 'draft' | 'call_list'
-export const AI_ACTIONS: AiAction[] = ['summary', 'draft', 'call_list']
+export type AiAction = 'summary' | 'draft' | 'call_list' | 'ask'
+export const AI_ACTIONS: AiAction[] = ['summary', 'draft', 'call_list', 'ask']
 
 export interface ContactFacts {
   workspace: string

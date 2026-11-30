@@ -5,7 +5,7 @@ import type { Contact, Deal, Member, Organization, Stage, Workspace } from '../.
 import { applyChange, placeDeal, totals } from '../../lib/pipeline'
 
 const api = vi.hoisted(() => ({
-  getAiQuota: vi.fn(async () => ({ used: 2, limit: 10, left: 8 })), aiSummary: vi.fn(), aiDraft: vi.fn(), aiCallList: vi.fn(),
+  getAiQuota: vi.fn(async () => ({ used: 2, limit: 10, left: 8 })), aiSummary: vi.fn(), aiDraft: vi.fn(), aiCallList: vi.fn(), aiAsk: vi.fn(),
   listWorkspaces: vi.fn(),
   listMembers: vi.fn(),
   listStages: vi.fn(),

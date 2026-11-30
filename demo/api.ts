@@ -340,3 +340,14 @@ export async function aiCallList(wsId: string) {
   ].flatMap(([n, reason]) => { const c = byName(n); return c ? [{ id: c.id, name: c.name, company: db.orgs.find((o) => o.id === c.organization_id)?.name ?? null, reason }] : [] })
   return aiWait({ picks, quota: spend() })
 }
+export async function aiAsk(wsId: string, messages: { role: string; text: string }[]) {
+  const db = load()
+  const q = messages[messages.length - 1]?.text.toLowerCase() ?? ''
+  const ana = db.contacts.find((c) => c.workspace_id === wsId && c.name === 'Ana Santos')
+  const maya = db.contacts.find((c) => c.workspace_id === wsId && c.name === 'Maya Reyes')
+  const answer = q.includes('overdue')
+    ? 'Two follow-ups are overdue:\n• Call Ana Santos about the office coffee proposal (2 days late)\n• Send Leo Cruz the bulk beans price list (yesterday)'
+    : 'Two open deals have gone quiet for more than 2 weeks:\n• Breakfast pastries for Sunrise Hotel, ₱26,500, with Maya Reyes: no change in 16 days\n• Weekly office coffee for Northside Dental, ₱18,000, with Ana Santos: no change in 15 days\n\nTogether that’s ₱44,500. A quick call to each this week would keep them warm.'
+  const links = [ana, maya].filter(Boolean).map((c) => ({ kind: 'contact' as const, id: c!.id, name: c!.name }))
+  return aiWait({ answer, links, quota: spend() })
+}

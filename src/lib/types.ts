@@ -191,3 +191,14 @@ export interface CallPick {
   company: string | null
   reason: string
 }
+
+export interface AskTurn {
+  role: 'user' | 'assistant'
+  text: string
+}
+
+export interface AskLink {
+  kind: 'contact' | 'deal'
+  id: string
+  name: string
+}
