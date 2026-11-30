@@ -44,7 +44,14 @@ export default function Landing() {
     const id = window.location.hash.slice(1)
     const card = id && MILESTONES.some((m) => m.id.toLowerCase() === id) ? document.getElementById(id) : null
     const details = card?.querySelector('details')
-    if (details) { details.open = true; card!.scrollIntoView() }
+    if (!details) return
+    details.open = true
+    // The browser restores the scroll position when the page finishes loading, so scroll again after that.
+    const go = () => card!.scrollIntoView()
+    go()
+    if (document.readyState !== 'complete') {
+      window.addEventListener('load', () => requestAnimationFrame(go), { once: true })
+    }
   }, [])
   return (
     <>
