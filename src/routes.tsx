@@ -11,6 +11,7 @@ export const routes: RouteObject[] = [{
   errorElement: <AppError />,
   children: [
   { path: '/', element: <Landing /> },
+  { path: '/f/:key', lazy: page(() => import('./pages/LeadFormPage')) },
   {
     lazy: page(() => import('./pages/AuthRoot')),
     children: [
@@ -46,6 +47,7 @@ export const routes: RouteObject[] = [{
               { path: 'fields', lazy: page(() => import('./pages/app/Fields')) },
               { path: 'activity', lazy: page(() => import('./pages/app/Activity')) },
               { path: 'team', lazy: page(() => import('./pages/app/Team')) },
+              { path: 'help', lazy: page(() => import('./pages/app/Help')) },
             ],
           },
         ],

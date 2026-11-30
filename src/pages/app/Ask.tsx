@@ -7,6 +7,7 @@ import type { AiChat, ChatRules } from '../../lib/types'
 import { Alert, Button, PageHeader, messageOf } from '../../components/ui'
 import { AskRegulars } from '../../components/AskRegulars'
 import { shortDate } from '../../lib/format'
+import { HelpLink } from '../../components/HelpLink'
 
 /** Ask Regulars: questions about the business in your own words. Chats are saved, private to each person, within the limits in ai_settings. */
 export default function Ask() {
@@ -68,7 +69,7 @@ export default function Ask() {
 
   return (
     <div>
-      <PageHeader eyebrow="// AI assistant" title="Ask" highlight="Regulars"
+      <PageHeader eyebrow="// AI assistant" title="Ask" highlight="Regulars" help={<HelpLink topic="ai" label="Ask Regulars" />}
         subtitle="Ask about your customers, deals and tasks in your own words. Each question uses one AI request."
         actions={<Button type="button" onClick={() => open(null)}><Plus size={16} aria-hidden="true" />New chat</Button>} />
       {error && <div className="mb-5"><Alert>{error}</Alert></div>}

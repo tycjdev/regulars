@@ -7,6 +7,7 @@ import { useAuth } from '../../lib/auth'
 import { ROLE_LABEL, canManageTeam, type Invite, type Role } from '../../lib/types'
 import { Alert, Avatar, Button, Chip, PageHeader, SelectField, TextField, messageOf } from '../../components/ui'
 import { useWorkspace } from './WorkspaceLayout'
+import { HelpLink } from '../../components/HelpLink'
 
 const INVITABLE: Role[] = ['member', 'admin', 'viewer']
 const ROLE_HELP: Record<Role, string> = {
@@ -88,7 +89,7 @@ export default function Team() {
 
   return (
     <div className="space-y-10">
-      <PageHeader eyebrow="// People" title="Team"
+      <PageHeader eyebrow="// People" title="Team" help={<HelpLink topic="team" label="roles" />}
         subtitle={<>People in <span className="font-semibold text-ink">{workspace.name}</span>. They see this workspace and nothing from anyone else’s.</>} />
 
       {error && <Alert>{error}</Alert>}

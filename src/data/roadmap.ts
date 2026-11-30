@@ -39,10 +39,10 @@ export const MILESTONES: Milestone[] = [
     items: done('Open pipeline and recent wins', 'Win rate', 'Deal value by stage', 'New contacts per week', 'Won and lost dates you can correct') },
   { id: 'M9', title: 'AI helpers', summary: 'Summarize a customer, draft a follow-up, and ask questions about your business.', status: 'done',
     items: done('Summarize a contact’s history', 'Draft a follow-up email', 'Ask Regulars: questions in your own words', '“Who should I call today?”', 'Saved chats, private to you', 'Hard daily caps on AI cost') },
-  { id: 'M10', title: 'Polish', summary: 'Deal owners, forecasts and web forms like a big CRM, plus mobile, onboarding and a help center.', status: 'now',
-    items: [...done('Deal owner and a “My deals” switch', 'Why a deal was lost', 'Forecast: what will likely close this month', 'Days in stage and stale-deal flags'), ...todo('Saved views', 'Bulk actions on lists', 'Duplicate warning and merge contacts', 'A lead form for your own website', 'Instant page switching (data cache)', 'Mobile pass on every screen', 'Helpful empty states', 'Onboarding tour', 'Help page with “?” links')] },
-  { id: 'M11', title: 'Launch', summary: 'Self-hosting docs, monitoring, a backup kit, and opening the doors.', status: 'next',
-    items: todo('A product page for business owners', 'A product trailer', 'Self-hosting guide', 'Public changelog', 'Error tracking and alerts', 'Hand over a workspace and delete your account', 'Activity log kept 90 days', 'Backup kit and restore guide', 'A filmed restore drill', 'Launch day') },
+  { id: 'M10', title: 'Polish', summary: 'Deal owners, forecasts and web forms like a big CRM, plus mobile, onboarding and a help center.', status: 'done',
+    items: [...done('Deal owner and a “My deals” switch', 'Why a deal was lost', 'Forecast: what will likely close this month', 'Days in stage and stale-deal flags', 'Saved views', 'Bulk actions on lists', 'Duplicate warning and merge contacts', 'A lead form for your own website', 'Instant page switching (data cache)', 'Mobile pass on every screen', 'Helpful empty states', 'Onboarding tour', 'Help page with “?” links')] },
+  { id: 'M11', title: 'Launch', summary: 'Self-hosting docs, monitoring, a backup kit, and opening the doors.', status: 'now',
+    items: [...done('A product trailer'), ...todo('A product page for business owners', 'Self-hosting guide', 'Public changelog', 'Error tracking and alerts', 'Hand over a workspace and delete your account', 'Activity log kept 90 days', 'Backup kit and restore guide', 'A filmed restore drill', 'Launch day')] },
 ]
 
 export const LINKS = {

@@ -19,6 +19,10 @@ const api = vi.hoisted(() => ({
   listOrganizations: vi.fn(),
   updateWorkspace: vi.fn(),
   subscribeDeals: vi.fn(),
+  getLeadForm: vi.fn(async () => null),
+  listTasks: vi.fn(async () => []),
+  saveTask: vi.fn(),
+  setTaskDone: vi.fn(),
 }))
 const auth = vi.hoisted(() => ({ state: { user: null as null | { id: string; email: string }, loading: false, session: null } }))
 vi.mock('../../lib/api', () => api)

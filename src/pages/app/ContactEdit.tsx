@@ -1,13 +1,16 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { ArrowLeft, Trash2 } from 'lucide-react'
-import { deleteContact, getContact, listContacts, listFields, listOrganizations, saveContact, saveOrganization } from '../../lib/api'
+import { deleteContact, getContact, listContacts, listFields, listOrganizations, mergeContacts, saveContact, saveOrganization } from '../../lib/api'
+import { findDuplicates } from '../../lib/duplicates'
+import { DuplicateWarning, MergePicker } from '../../components/Duplicates'
 import { useAuth } from '../../lib/auth'
 import { canEdit, type Contact, type ContactInput, type CustomField, type Organization } from '../../lib/types'
 import { Alert, Button, EmptyState, SelectField, Spinner, TagInput, TextArea, TextField, messageOf } from '../../components/ui'
 import { useWorkspace } from './WorkspaceLayout'
 import { ContactTimeline } from '../../components/ContactTimeline'
 import { AiAssist } from '../../components/AiAssist'
+import { ReachLinks } from '../../components/ReachLinks'
 import { shortDate } from '../../lib/format'
 
 const EMPTY: ContactInput = { name: '', email: null, phone: null, title: null, organization_id: null, notes: null, tags: [], custom: {} }
@@ -27,7 +30,10 @@ export default function ContactEdit() {
   const [form, setForm] = useState<ContactInput>(() => ({ ...EMPTY, organization_id: params.get('org') }))
   const [orgs, setOrgs] = useState<Organization[]>([])
   const [fields, setFields] = useState<CustomField[]>([])
-  const [knownTags, setKnownTags] = useState<string[]>([])
+  const [everyone, setEveryone] = useState<Contact[]>([])
+  const [merging, setMerging] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [timelineKey, setTimelineKey] = useState(0)   // bumped after a merge so the timeline reloads
   const [newOrg, setNewOrg] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -38,7 +44,7 @@ export default function ContactEdit() {
       .then(([o, f, all, c]) => {
         setOrgs(o)
         setFields(f)
-        setKnownTags([...new Set(all.flatMap((x) => x.tags))].sort())
+        setEveryone(all)
         if (!isNew) {
           setContact(c)
           if (c) setForm({ name: c.name, email: c.email, phone: c.phone, title: c.title, organization_id: c.organization_id, notes: c.notes, tags: c.tags, custom: c.custom })
@@ -48,6 +54,22 @@ export default function ContactEdit() {
   }, [workspace.id, contactId, isNew])
 
   const set = <K extends keyof ContactInput>(k: K, v: ContactInput[K]) => { setForm((f) => ({ ...f, [k]: v })); setSaved(false) }
+  const knownTags = useMemo(() => [...new Set(everyone.flatMap((x) => x.tags))].sort(), [everyone])
+  // Checked as you type, against the contacts already loaded: no extra requests.
+  const dupes = useMemo(() => findDuplicates(form, everyone, contactId), [form, everyone, contactId])
+
+  async function onMerge(other: Contact) {
+    if (!contact) return
+    if (!window.confirm(`Merge “${other.name}” into “${contact.name}”?\n\n${other.name}’s timeline, tasks and deals move here, empty details are filled in, and “${other.name}” is deleted. This can’t be undone.`)) return
+    setMerging(true); setError(null); setNotice(null)
+    try {
+      const moved = await mergeContacts(workspace.id, contact.id, other.id)
+      const [c, all] = await Promise.all([getContact(contact.id), listContacts(workspace.id)])
+      if (c) { setContact(c); setForm({ name: c.name, email: c.email, phone: c.phone, title: c.title, organization_id: c.organization_id, notes: c.notes, tags: c.tags, custom: c.custom }) }
+      setEveryone(all); setTimelineKey((k) => k + 1)
+      setNotice(`Merged “${other.name}” in: ${moved.activities} timeline ${moved.activities === 1 ? 'entry' : 'entries'}, ${moved.tasks} ${moved.tasks === 1 ? 'task' : 'tasks'} and ${moved.deals} ${moved.deals === 1 ? 'deal' : 'deals'} moved here.`)
+    } catch (err) { setError(messageOf(err)) } finally { setMerging(false) }
+  }
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
@@ -106,12 +128,15 @@ export default function ContactEdit() {
         )}
       </header>
 
+      {contact && <ReachLinks name={contact.name} phone={contact.phone} email={contact.email} />}
       {contact && <AiAssist workspaceId={workspace.id} contactId={contact.id} contactName={contact.name} email={contact.email} />}
 
       {!editor && <div className="mb-6"><Alert tone="info">You’re a viewer in this workspace, so you can look but not change anything.</Alert></div>}
 
       <form onSubmit={onSubmit} className="space-y-6">
         {error && <Alert>{error}</Alert>}
+        {notice && <Alert tone="success">{notice}</Alert>}
+        <DuplicateWarning dupes={dupes} base={base} canMerge={editor && !isNew && !merging} onMerge={onMerge} />
         <fieldset disabled={!editor || busy} className="space-y-6">
           <section className="card space-y-5 p-6 sm:p-8">
             <h2 className="eyebrow text-mute">Who</h2>
@@ -167,10 +192,15 @@ export default function ContactEdit() {
           </div>
         )}
       </form>
+      {editor && contact && everyone.length > 1 && (
+        <div className="mt-8">
+          <MergePicker current={contact} others={everyone.filter((o) => o.id !== contact.id)} busy={merging} onMerge={onMerge} />
+        </div>
+      )}
       </div>
 
       {contact && user && (
-        <ContactTimeline workspaceId={workspace.id} timezone={workspace.timezone} contactId={contact.id} contactName={contact.name}
+        <ContactTimeline key={timelineKey} workspaceId={workspace.id} timezone={workspace.timezone} contactId={contact.id} contactName={contact.name}
           userId={user.id} myRole={myRole} members={members} base={base} />
       )}
     </div>

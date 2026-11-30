@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { History } from 'lucide-react'
 import { listAudit } from '../../lib/api'
-import { canManageTeam, type AuditEntry } from '../../lib/types'
-import { Alert, Avatar, EmptyState, PageHeader, Spinner, messageOf } from '../../components/ui'
+import { AUDIT_PAGE, canManageTeam, type AuditEntry } from '../../lib/types'
+import { Alert, Avatar, EmptyState, PageHeader, Spinner, buttonClass, messageOf } from '../../components/ui'
 import { useWorkspace } from './WorkspaceLayout'
+import { HelpLink } from '../../components/HelpLink'
 
 const ENTITY: Record<string, string> = { contact: 'contact', company: 'company', deal: 'deal', task: 'task', field: 'custom field', member: 'teammate', workspace: 'workspace settings', billing: 'plan' }
-const VERB: Record<AuditEntry['action'], string> = { create: 'added', update: 'changed', delete: 'deleted', import: 'imported' }
+const VERB: Record<AuditEntry['action'], string> = { create: 'added', update: 'changed', delete: 'deleted', import: 'imported', bulk: 'changed', merge: 'merged' }
 const FILTERS = [['all', 'Everything'], ['contact', 'Contacts'], ['company', 'Companies'], ['deal', 'Deals'], ['task', 'Tasks'], ['member', 'Team']] as const
 const FIELD_LABEL: Record<string, string> = { organization_id: 'company', contact_id: 'contact', due_on: 'due date', done_at: 'finished', expected_close: 'expected close', closed_at: 'closed on', daily_digest: 'morning email', assignee_id: 'assigned to', lost_reason: 'lost because' }
 const HIDE = new Set(['stage_id', 'custom', 'organization_id', 'contact_id', 'deal_id', 'assignee_id', 'owner_id'])
@@ -24,6 +25,10 @@ function details(e: AuditEntry): string[] {
   if (e.action === 'import') {
     const c = e.changes as { skipped?: number; companies_created?: number }
     return [`${c.companies_created ?? 0} new companies`, `${c.skipped ?? 0} duplicates skipped`]
+  }
+  if (e.action === 'merge') {
+    const c = e.changes as { activities?: number; tasks?: number; deals?: number }
+    return [`moved ${c.activities ?? 0} timeline entries, ${c.tasks ?? 0} tasks, ${c.deals ?? 0} deals`]
   }
   if (e.action !== 'update') return []
   return Object.entries(e.changes)
@@ -47,12 +52,26 @@ export default function Activity() {
   const [entries, setEntries] = useState<AuditEntry[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [filter, setFilter] = useState<string>('all')
+  const [more, setMore] = useState(false)       // a full page came back, so there may be older entries
+  const [loading, setLoading] = useState(false)
   const allowed = canManageTeam(myRole)
 
   useEffect(() => {
     if (!allowed) return
-    listAudit(workspace.id).then(setEntries).catch((e) => setError(messageOf(e)))
+    listAudit(workspace.id).then((page) => { setEntries(page); setMore(page.length === AUDIT_PAGE) }).catch((e) => setError(messageOf(e)))
   }, [workspace.id, allowed])
+
+  /** The next 100 entries before the oldest one shown. A button, not endless scroll, so the page stays usable by keyboard. */
+  async function loadOlder() {
+    const oldest = entries?.[entries.length - 1]
+    if (!oldest) return
+    setLoading(true); setError(null)
+    try {
+      const page = await listAudit(workspace.id, oldest.id)
+      setEntries((all) => [...(all ?? []), ...page])
+      setMore(page.length === AUDIT_PAGE)
+    } catch (e) { setError(messageOf(e)) } finally { setLoading(false) }
+  }
 
   const days = useMemo(() => {
     const out = new Map<string, AuditEntry[]>()
@@ -68,7 +87,7 @@ export default function Activity() {
 
   return (
     <div className="max-w-4xl">
-      <PageHeader eyebrow="// Audit log" title="Activity" subtitle="Who added, changed or deleted what, written by the database itself. Nobody can edit or erase it." />
+      <PageHeader eyebrow="// Audit log" title="Activity" help={<HelpLink topic="team" label="the activity log" />} subtitle="Who added, changed or deleted what, written by the database itself. Nobody can edit or erase it." />
       {error && <div className="mb-6"><Alert>{error}</Alert></div>}
       <div className="mb-6 flex flex-wrap gap-1.5" role="group" aria-label="Show">
         {FILTERS.map(([k, label]) => (
@@ -94,7 +113,7 @@ export default function Activity() {
                         <p className="text-[15px] leading-snug">
                           <span className="font-semibold">{who.split('@')[0]}</span>{' '}
                           <span className={e.action === 'delete' ? 'text-red-700' : 'text-sub'}>{VERB[e.action]}</span>{' '}
-                          {e.action !== 'import' && <span className="text-sub">{ENTITY[e.entity] ?? e.entity} </span>}
+                          {e.action !== 'import' && e.action !== 'bulk' && e.action !== 'merge' && <span className="text-sub">{ENTITY[e.entity] ?? e.entity} </span>}
                           <span className="font-semibold">{e.summary}</span>
                         </p>
                         {lines.length > 0 && (
@@ -110,6 +129,18 @@ export default function Activity() {
               </ol>
             </section>
           ))}
+        </div>
+      )}
+      {entries && entries.length > 0 && (
+        <div className="mt-8 flex flex-col items-center gap-2">
+          {more ? (
+            <button type="button" onClick={loadOlder} disabled={loading} className={buttonClass('secondary')}>
+              {loading ? 'Loading…' : 'Load older'}
+            </button>
+          ) : (
+            <p className="font-mono text-xs font-semibold uppercase tracking-[.14em] text-mute">That’s everything</p>
+          )}
+          <p className="text-xs text-mute">Showing {entries.length} {entries.length === 1 ? 'entry' : 'entries'}{filter !== 'all' ? ', filtered' : ''}.</p>
         </div>
       )}
     </div>

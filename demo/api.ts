@@ -139,6 +139,142 @@ export async function saveContact(wsId: string, input: ContactInput, _user: stri
   return wait(c)
 }
 export async function deleteContact(cid: string) { const db = load(); db.contacts = db.contacts.filter((c) => c.id !== cid); save(db); await wait(null) }
+
+/* M10: saved views (kept in this browser) and bulk actions on contacts. */
+type View = import('../src/lib/types').SavedView
+const VIEWS = 'regulars-demo-views'
+const loadViews = (): View[] => { try { return JSON.parse(localStorage.getItem(VIEWS) ?? '[]') } catch { return [] } }
+export async function listViews(wsId: string, page: View['page']) { return wait(loadViews().filter((v) => v.workspace_id === wsId && v.page === page)) }
+export async function saveView(wsId: string, userId: string, page: View['page'], name: string, filters: View['filters']) {
+  const all = loadViews()
+  if (all.some((v) => v.workspace_id === wsId && v.page === page && v.name === name.trim())) throw new Error('You already have a view with that name.')
+  const v: View = { id: id('v'), workspace_id: wsId, user_id: userId, page, name: name.trim(), filters, created_at: stamp() }
+  localStorage.setItem(VIEWS, JSON.stringify([...all, v]))
+  return wait(v)
+}
+export async function deleteView(vid: string) { localStorage.setItem(VIEWS, JSON.stringify(loadViews().filter((v) => v.id !== vid))); await wait(null) }
+/* M10: the website lead form, kept in this browser. Sending an enquiry files it like the real database does. */
+type LeadFormT = import('../src/lib/types').LeadForm
+const LEAD = 'regulars-demo-lead-form'
+const loadLead = (): LeadFormT | null => { try { return JSON.parse(localStorage.getItem(LEAD) ?? 'null') } catch { return null } }
+const keepLead = (f: LeadFormT) => { localStorage.setItem(LEAD, JSON.stringify(f)); return f }
+export const LEAD_ENDPOINT = 'https://example.supabase.co/functions/v1/lead'
+export async function getLeadForm(wsId: string) { const f = loadLead(); return wait(f && f.workspace_id === wsId ? f : null) }
+export async function createLeadForm(wsId: string, assigneeId: string) {
+  return wait(keepLead({ workspace_id: wsId, key: id('k').replace('k-', 'demo'), enabled: true, tag: 'web lead', assignee_id: assigneeId, thanks: 'Thanks! We got your message and will get back to you soon.', created_at: stamp() }))
+}
+export async function updateLeadForm(_wsId: string, patch: Partial<LeadFormT>) { return wait(keepLead({ ...loadLead()!, ...patch })) }
+export async function newLeadKey() { const f = keepLead({ ...loadLead()!, key: id('k').replace('k-', 'demo') }); return wait(f.key) }
+export async function leadFormInfo(key: string) {
+  const f = loadLead()
+  return wait(f && f.key === key ? { business: load().workspaces.find((w) => w.id === f.workspace_id)?.name ?? 'Business', open: f.enabled } : null)
+}
+export async function sendLead(fields: { key: string; name: string; email: string; phone: string; message: string; website: string }) {
+  const f = loadLead()
+  if (!f || f.key !== fields.key || !f.enabled) throw new Error('This form isn’t taking enquiries right now.')
+  if (!fields.name.trim()) throw new Error('Please add your name.')
+  if (!fields.email.trim() && !fields.phone.trim()) throw new Error('Please add an email or a phone number, so they can reply.')
+  const db = load()
+  const em = fields.email.trim().toLowerCase() || null
+  let c = em ? db.contacts.find((x) => x.workspace_id === f.workspace_id && x.email?.toLowerCase() === em) : undefined
+  if (!c) {
+    c = { id: id('c'), workspace_id: f.workspace_id, name: fields.name.trim(), email: em, phone: fields.phone.trim() || null, title: null, organization_id: null, notes: null, tags: [f.tag], custom: {}, created_at: stamp(), updated_at: stamp() }
+    db.contacts.push(c)
+  } else if (!c.tags.includes(f.tag)) c.tags = [...c.tags, f.tag]
+  db.activities.push({ id: id('a'), workspace_id: f.workspace_id, contact_id: c.id, kind: 'note', body: `Enquiry from your website form${fields.message.trim() ? `:
+
+${fields.message.trim()}` : '.'}`, occurred_at: stamp(), created_by: null, created_at: stamp() })
+  db.tasks.push({ id: id('t'), workspace_id: f.workspace_id, title: `Reply to ${fields.name.trim()}’s enquiry`, due_on: stamp().slice(0, 10), done_at: null, assignee_id: f.assignee_id, contact_id: c.id, deal_id: null, created_by: null, created_at: stamp(), updated_at: stamp() })
+  save(db)
+  return wait(f.thanks)
+}
+/* M10 review items: last touch, stage editing. */
+export async function contactLastTouch(wsId: string) {
+  const db = load()
+  const m = new Map<string, string>()
+  for (const c of db.contacts.filter((x) => x.workspace_id === wsId)) {
+    const last = db.activities.filter((a) => a.contact_id === c.id).map((a) => a.occurred_at).sort().at(-1)
+    m.set(c.id, last && last > c.created_at ? last : c.created_at)
+  }
+  return wait(m).then(() => m)
+}
+const reorder = (stages: Stage[]) => { const open = stages.filter((s) => s.kind === 'open'); const closed = stages.filter((s) => s.kind !== 'open'); [...open, ...closed].forEach((s, i) => { s.position = i }) }
+export async function addStage(wsId: string, name: string, winChance: number) {
+  const db = load()
+  const mine = db.stages.filter((s) => s.workspace_id === wsId).sort((a, b) => a.position - b.position)
+  if (mine.filter((s) => s.kind === 'open').length >= 8) throw new Error('You can have up to 8 open stages.')
+  const open = mine.filter((s) => s.kind === 'open'); const closed = mine.filter((s) => s.kind !== 'open')
+  const fresh: Stage = { id: id('s'), workspace_id: wsId, name: name.trim(), kind: 'open', position: 0, win_chance: winChance }
+  db.stages.push(fresh); reorder([...open, fresh, ...closed]); save(db); await wait(null)
+}
+export async function updateStage(sid: string, patch: { name?: string; win_chance?: number }) {
+  const db = load(); const s = db.stages.find((x) => x.id === sid); if (s) Object.assign(s, patch); save(db); await wait(null)
+}
+export async function moveStage(wsId: string, sid: string, direction: -1 | 1) {
+  const db = load()
+  const open = db.stages.filter((s) => s.workspace_id === wsId && s.kind === 'open').sort((a, b) => a.position - b.position)
+  const i = open.findIndex((s) => s.id === sid); const j = i + direction
+  if (i < 0 || j < 0 || j >= open.length) return wait(null).then(() => undefined)
+  const pa = open[i].position; open[i].position = open[j].position; open[j].position = pa
+  save(db); await wait(null)
+}
+export async function removeStage(wsId: string, sid: string) {
+  const db = load()
+  const s = db.stages.find((x) => x.id === sid && x.workspace_id === wsId)
+  if (!s || s.kind !== 'open') throw new Error('Won and Lost can be renamed, but not removed.')
+  if (db.stages.filter((x) => x.workspace_id === wsId && x.kind === 'open').length <= 1) throw new Error('The board needs at least one open stage.')
+  const n = db.deals.filter((d) => d.stage_id === sid).length
+  if (n) throw new Error(`Move its ${n} ${n === 1 ? 'deal' : 'deals'} to another stage first.`)
+  db.stages = db.stages.filter((x) => x.id !== sid)
+  reorder(db.stages.filter((x) => x.workspace_id === wsId).sort((a, b) => a.position - b.position)); save(db); await wait(null)
+}
+export async function mergeContacts(wsId: string, keep: string, other: string) {
+  const db = load()
+  const k = db.contacts.find((c) => c.id === keep && c.workspace_id === wsId)
+  const o = db.contacts.find((c) => c.id === other && c.workspace_id === wsId)
+  if (!k || !o || k === o) throw new Error('Both contacts have to be in this workspace.')
+  let activities = 0, tasks = 0, deals = 0
+  db.activities.forEach((a) => { if (a.contact_id === other) { a.contact_id = keep; activities++ } })
+  db.tasks.forEach((t) => { if (t.contact_id === other) { t.contact_id = keep; tasks++ } })
+  db.deals.forEach((d) => { if (d.contact_id === other) { d.contact_id = keep; deals++ } })
+  k.email ??= o.email; k.phone ??= o.phone; k.title ??= o.title; k.organization_id ??= o.organization_id
+  k.tags = [...new Set([...k.tags, ...o.tags])].slice(0, 20)
+  k.custom = { ...o.custom, ...k.custom }
+  k.notes = [k.notes, o.notes].filter(Boolean).join('\n\n').slice(0, 5000) || null
+  db.contacts = db.contacts.filter((c) => c.id !== other)
+  save(db)
+  return wait({ activities, tasks, deals })
+}
+export async function bulkCompanies(wsId: string, ids: string[], op: import('../src/lib/types').BulkOp, tag?: string) {
+  const db = load()
+  const t = (tag ?? '').trim().toLowerCase()
+  let n = 0
+  if (op === 'delete') {
+    const before = db.orgs.length
+    db.orgs = db.orgs.filter((o) => !(o.workspace_id === wsId && ids.includes(o.id))); n = before - db.orgs.length
+    db.contacts.forEach((c) => { if (c.organization_id && ids.includes(c.organization_id)) c.organization_id = null })
+    db.deals.forEach((d) => { if (d.organization_id && ids.includes(d.organization_id)) d.organization_id = null })
+  } else for (const o of db.orgs) {
+    if (o.workspace_id !== wsId || !ids.includes(o.id)) continue
+    if (op === 'add_tag' && !o.tags.includes(t)) { o.tags = [...o.tags, t]; n++ }
+    if (op === 'remove_tag' && o.tags.includes(t)) { o.tags = o.tags.filter((x) => x !== t); n++ }
+  }
+  save(db)
+  return wait(n)
+}
+export async function bulkContacts(wsId: string, ids: string[], op: import('../src/lib/types').BulkOp, tag?: string) {
+  const db = load()
+  const t = (tag ?? '').trim().toLowerCase()
+  let n = 0
+  if (op === 'delete') { const before = db.contacts.length; db.contacts = db.contacts.filter((c) => !(c.workspace_id === wsId && ids.includes(c.id))); n = before - db.contacts.length }
+  else for (const c of db.contacts) {
+    if (c.workspace_id !== wsId || !ids.includes(c.id)) continue
+    if (op === 'add_tag' && !c.tags.includes(t)) { c.tags = [...c.tags, t]; n++ }
+    if (op === 'remove_tag' && c.tags.includes(t)) { c.tags = c.tags.filter((x) => x !== t); n++ }
+  }
+  save(db)
+  return wait(n)
+}
 export const listOrganizations = async (wsId: string) => wait(load().orgs.filter((o) => o.workspace_id === wsId).sort((a, b) => a.name.localeCompare(b.name)))
 export const getOrganization = async (oid: string) => wait(load().orgs.find((o) => o.id === oid) ?? null)
 export async function saveOrganization(wsId: string, input: OrganizationInput, _user: string, oid?: string): Promise<Organization> {
@@ -254,7 +390,8 @@ export async function importContacts(wsId: string, rows: ImportRow[]) {
   save(db); return wait({ created, skipped, companies_created })
 }
 
-export async function listAudit(wsId: string) {
+export async function listAudit(wsId: string, before?: number) {
+  if (before !== undefined) return wait([])   // the demo's whole log fits on one page
   const ago = (m: number) => new Date(Date.now() - m * 60000).toISOString()
   const e = (id: number, who: string, action: string, entity: string, summary: string, changes: Record<string, unknown>, m: number) =>
     ({ id, workspace_id: wsId, actor_id: null, actor_email: who, action, entity, entity_id: null, summary, changes, at: ago(m) })

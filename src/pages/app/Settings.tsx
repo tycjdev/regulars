@@ -3,10 +3,13 @@ import { Bell } from 'lucide-react'
 import { setDailyDigest, updateWorkspace } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { canManageTeam } from '../../lib/types'
-import { timezoneOptions } from '../../lib/format'
+import { money, timezoneOptions } from '../../lib/format'
 import { Alert, Button, PageHeader, SelectField, TextField, messageOf } from '../../components/ui'
 import { CurrencySelect } from '../../components/CurrencySelect'
+import { LeadFormSettings } from '../../components/LeadFormSettings'
+import { StageEditor } from '../../components/StageEditor'
 import { useWorkspace } from './WorkspaceLayout'
+import { HelpLink } from '../../components/HelpLink'
 
 export default function Settings() {
   const { workspace, myRole, members, reload } = useWorkspace()
@@ -54,11 +57,11 @@ export default function Settings() {
 
   return (
     <div className="max-w-3xl">
-      <PageHeader eyebrow="// Settings" title="Workspace settings" subtitle="The name your team sees, the currency deals are shown in, and when the morning reminders go out." />
+      <PageHeader eyebrow="// Settings" title="Workspace settings" help={<HelpLink topic="lead-form" label="settings and the lead form" />} subtitle="The name your team sees, the currency deals are shown in, and when the morning reminders go out." />
       {error && <div className="mb-6"><Alert>{error}</Alert></div>}
 
       <section aria-labelledby="mine-h" className="card mb-8 flex items-start gap-4 p-6 sm:p-8">
-        <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-amber/20 text-amber-dark"><Bell size={24} aria-hidden="true" /></span>
+        <span className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-amber/20 text-amber-dark sm:inline-flex"><Bell size={24} aria-hidden="true" /></span>
         <div className="min-w-0 flex-1">
           <h2 id="mine-h" className="text-lg font-bold">Your morning email</h2>
           <p className="mt-1 text-sm leading-relaxed text-sub">At 8 am, a short list of your tasks that are due today or overdue. Only sent when there’s something due. In the demo, it can be late or missing if the free daily email quota runs out.</p>
@@ -74,6 +77,11 @@ export default function Settings() {
         <fieldset disabled={!admin || busy} className="card space-y-5 p-6 sm:p-8">
           <TextField label="Workspace name" required maxLength={80} value={name} onChange={(e) => { setName(e.target.value); touch() }} />
           <CurrencySelect value={currency} onChange={(c) => { setCurrency(c); touch() }} />
+          {currency !== workspace.currency && (
+            <Alert tone="info">
+              Amounts aren’t converted, only the symbol changes: a deal worth {money(18000, workspace.currency)} will show as {money(18000, currency)}.
+            </Alert>
+          )}
           <div>
             <SelectField label="Timezone" value={timezone} onChange={(e) => { setTimezone(e.target.value); touch() }}>
               {zones.map((z) => <option key={z} value={z}>{z.replace(/_/g, ' ')}</option>)}
@@ -88,6 +96,8 @@ export default function Settings() {
           </div>
         )}
       </form>
+      {admin && <StageEditor workspaceId={workspace.id} />}
+      {admin && user && <LeadFormSettings workspaceId={workspace.id} members={members} me={user.id} />}
     </div>
   )
 }

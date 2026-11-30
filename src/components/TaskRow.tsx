@@ -5,13 +5,13 @@ import { dueLabel, groupOf } from '../lib/tasks'
 import { Avatar } from './ui'
 
 /** One task: a tick box, the title, who it's for, and when it's due. */
-export function TaskRow({ task, today, base, contactName, assignee, editable, onToggle, onDelete }:
-  { task: Task; today: string; base: string; contactName?: string; assignee?: Member; editable: boolean; onToggle: () => void; onDelete?: () => void }) {
+export function TaskRow({ task, today, base, contactName, assignee, editable, onToggle, onDelete, highlight = false }:
+  { task: Task; today: string; base: string; contactName?: string; assignee?: Member; editable: boolean; onToggle: () => void; onDelete?: () => void; highlight?: boolean }) {
   const group = groupOf(task, today)
   const done = group === 'done'
   const dueTone = group === 'overdue' ? 'bg-red-50 text-red-700' : group === 'today' ? 'bg-amber/20 text-amber-dark' : 'bg-soft text-sub'
   return (
-    <li className="group flex items-center gap-4 px-5 py-3.5">
+    <li id={`task-${task.id}`} className={`group flex scroll-mt-24 items-center gap-4 px-5 py-3.5 transition-colors ${highlight ? 'bg-amber/20' : ''}`}>
       <button type="button" role="checkbox" aria-checked={done} aria-label={`${done ? 'Reopen' : 'Finish'}: ${task.title}`} disabled={!editable} onClick={onToggle}
         className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border-2 transition-colors disabled:cursor-not-allowed ${
           done ? 'border-won bg-won text-white' : 'border-ink/25 bg-white hover:border-brand'}`}>

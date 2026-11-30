@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext, useParams } from 'react-router'
-import { Building2, ChevronsUpDown, Contact, CreditCard, Sparkles, History, Home, ListChecks, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, Settings, SquareKanban, Users, X, type LucideIcon } from 'lucide-react'
+import { Building2, ChevronsUpDown, Contact, CreditCard, Sparkles, HelpCircle, History, Home, ListChecks, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, Settings, SquareKanban, Users, X, type LucideIcon } from 'lucide-react'
+import { Tour } from '../../components/Tour'
 import { getBilling, listMembers, listWorkspaces } from '../../lib/api'
 import { signOut, useAuth } from '../../lib/auth'
 import type { Member, Role, Workspace } from '../../lib/types'
@@ -78,6 +79,9 @@ export default function WorkspaceLayout() {
 }
 
 type NavItem = { to: string; label: string; icon: LucideIcon; end?: boolean }
+/** ⌘K on a Mac (and iPad keyboards), Ctrl K everywhere else. Both keys work everywhere. */
+const SEARCH_KEY = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent) ? '⌘K' : 'Ctrl K'
+
 const NAV: NavItem[] = [
   { to: '', label: 'Home', icon: Home, end: true },
   { to: '/tasks', label: 'Tasks', icon: ListChecks },
@@ -91,6 +95,7 @@ const NAV2: NavItem[] = [
   { to: '/activity', label: 'Activity', icon: History },
   { to: '/billing', label: 'Billing', icon: CreditCard },
   { to: '/settings', label: 'Settings', icon: Settings },
+  { to: '/help', label: 'Help', icon: HelpCircle },
 ]
 /** Shown next to the workspace name on every page, so the whole team can see the workspace is on Pro. */
 function ProBadge() {
@@ -249,11 +254,11 @@ function Shell({ base, pro, workspace, workspaces, myRole, email, onSwitch, chil
         )}
 
         <div className="px-3 pb-3">
-          <button type="button" onClick={() => { setOpen(false); setSearching(true) }} title={mini ? 'Search (Ctrl+K)' : undefined}
+          <button type="button" onClick={() => { setOpen(false); setSearching(true) }} title={mini ? `Search (${SEARCH_KEY})` : undefined}
             className={`flex w-full items-center gap-3 rounded-xl border-2 border-white/10 bg-ink-2 px-3 py-2 text-sm font-semibold text-white/60 hover:border-white/25 hover:text-white ${center}`}>
             <Search size={18} aria-hidden="true" className="shrink-0" />
             <span className={mini ? 'lg:sr-only' : ''}>Search</span>
-            <kbd className={`ml-auto rounded-md bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-white/50 ${mini ? 'lg:hidden' : ''}`}>Ctrl K</kbd>
+            <kbd className={`ml-auto rounded-md bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-white/50 ${mini ? 'lg:hidden' : ''}`}>{SEARCH_KEY}</kbd>
           </button>
         </div>
         <nav aria-label="Workspace" className="flex-1 space-y-1 overflow-y-auto px-3">
@@ -267,6 +272,7 @@ function Shell({ base, pro, workspace, workspaces, myRole, email, onSwitch, chil
         </div>
       </aside>
 
+      <Tour userId={email} />
       <SearchPalette base={base} workspaceId={workspace.id} open={searching} onClose={() => setSearching(false)} />
       <main className="min-w-0 flex-1">
         <div className="max-w-[1680px] px-4 py-10 sm:px-6 md:py-14 lg:px-10 xl:px-12">{children}</div>

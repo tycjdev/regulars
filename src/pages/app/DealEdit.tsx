@@ -7,6 +7,7 @@ import { LOST_REASONS, canEdit, daysInStage, type Contact, type Deal, type DealI
 import { currencySymbol, money, shortDate } from '../../lib/format'
 import { Alert, Button, EmptyState, SelectField, Spinner, TextArea, TextField, messageOf } from '../../components/ui'
 import { useWorkspace } from './WorkspaceLayout'
+import { DealFollowUps } from '../../components/DealFollowUps'
 
 /** yyyy-mm-dd in the viewer's own calendar, for a date input. */
 const localDay = (iso: string) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
@@ -188,6 +189,10 @@ export default function DealEdit() {
           </div>
         )}
       </form>
+      {deal && user && (
+        <DealFollowUps workspaceId={workspace.id} timezone={workspace.timezone} dealId={deal.id} contactId={deal.contact_id}
+          userId={user.id} members={members} base={base} editable={editor} />
+      )}
     </div>
   )
 }

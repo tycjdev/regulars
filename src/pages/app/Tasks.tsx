@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useLocation } from 'react-router'
 import { ListChecks, Plus } from 'lucide-react'
 import { deleteTask, listContacts, listTasks, saveTask, setTaskDone } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
@@ -7,6 +8,7 @@ import { GROUP_LABEL, groupTasks, todayIn, type TaskGroup } from '../../lib/task
 import { Alert, Button, EmptyState, PageHeader, Spinner, messageOf } from '../../components/ui'
 import { TaskRow } from '../../components/TaskRow'
 import { useWorkspace } from './WorkspaceLayout'
+import { HelpLink } from '../../components/HelpLink'
 
 const ORDER: TaskGroup[] = ['overdue', 'today', 'upcoming', 'someday', 'done']
 const INPUT = 'rounded-xl border-2 border-line bg-white px-4 py-3 text-[15px] outline-none hover:border-ink/20 focus:border-brand focus:ring-4 focus:ring-brand/15'
@@ -33,6 +35,18 @@ export default function Tasks() {
       .then(([t, c]) => { setTasks(t); setContacts(c) })
       .catch((e) => setError(messageOf(e)))
   }, [workspace.id])
+
+  // Opened from search (/tasks#task-<id>): make sure that task is showing, then scroll to it and highlight it.
+  const { hash } = useLocation()
+  const targetId = hash.startsWith('#task-') ? hash.slice(6) : null
+  useEffect(() => {
+    const t = targetId ? tasks?.find((x) => x.id === targetId) : null
+    if (!t) return
+    if (t.assignee_id !== user?.id) setMine(false)
+    if (t.done_at) setShowDone(true)
+    const id = window.setTimeout(() => document.getElementById(`task-${t.id}`)?.scrollIntoView({ block: 'center' }), 50)
+    return () => window.clearTimeout(id)
+  }, [targetId, tasks, user?.id])
 
   const contactName = useMemo(() => new Map(contacts.map((c) => [c.id, c.name])), [contacts])
   const memberOf = useMemo(() => new Map(members.map((m) => [m.user_id, m])), [members])
@@ -82,7 +96,7 @@ export default function Tasks() {
 
   return (
     <div className="max-w-4xl">
-      <PageHeader eyebrow="// Follow-ups" title="Tasks"
+      <PageHeader eyebrow="// Follow-ups" title="Tasks" help={<HelpLink topic="tasks" label="tasks" />}
         subtitle={openCount === 0 ? 'Nothing to do. Nice.' : `${openCount} open ${openCount === 1 ? 'task' : 'tasks'}${groups.overdue.length ? `, ${groups.overdue.length} overdue` : ''}.`}
         actions={
           <div className="flex rounded-xl bg-white p-1 ring-2 ring-line" role="group" aria-label="Whose tasks">
@@ -133,7 +147,7 @@ export default function Tasks() {
               </h2>
               <ul className="card divide-y-2 divide-line overflow-hidden">
                 {groups[g].map((t) => (
-                  <TaskRow key={t.id} task={t} today={today} base={base} editable={editor}
+                  <TaskRow key={t.id} highlight={t.id === targetId} task={t} today={today} base={base} editable={editor}
                     contactName={t.contact_id ? contactName.get(t.contact_id) : undefined}
                     assignee={!mine && t.assignee_id ? memberOf.get(t.assignee_id) : undefined}
                     onToggle={() => void toggle(t)} onDelete={() => void remove(t)} />

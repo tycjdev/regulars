@@ -169,14 +169,14 @@ export function Avatar({ email, size = 40 }: { email: string; size?: number }) {
 }
 
 /** Eyebrow, big title with one highlighted word, the blue underline, and an optional subtitle and actions. */
-export function PageHeader({ eyebrow, title, highlight, subtitle, actions }:
-  { eyebrow?: string; title: string; highlight?: string; subtitle?: ReactNode; actions?: ReactNode }) {
+export function PageHeader({ eyebrow, title, highlight, subtitle, actions, help }:
+  { eyebrow?: string; title: string; highlight?: string; subtitle?: ReactNode; actions?: ReactNode; help?: ReactNode }) {
   return (
     <header className="mb-10 flex flex-wrap items-end justify-between gap-6">
       <div>
         {eyebrow && <p className="eyebrow mb-3 text-brand">{eyebrow}</p>}
         <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">
-          {title}{highlight && <> <span className="text-brand">{highlight}</span></>}
+          {title}{highlight && <> <span className="text-brand">{highlight}</span></>}{help && <span className="ml-2 inline-block align-middle">{help}</span>}
         </h1>
         <span className="uline mt-4" />
         {subtitle && <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-sub">{subtitle}</p>}

@@ -7,6 +7,7 @@ import { canEdit, type Contact, type Organization, type OrganizationInput } from
 import { shortDate, siteHref } from '../../lib/format'
 import { Alert, Avatar, Button, EmptyState, Spinner, TagInput, TextArea, TextField, buttonClass, messageOf } from '../../components/ui'
 import { useWorkspace } from './WorkspaceLayout'
+import { telTarget } from '../../lib/phone'
 
 const EMPTY: OrganizationInput = { name: '', website: null, phone: null, notes: null, tags: [] }
 
@@ -106,7 +107,12 @@ export default function CompanyEdit() {
                   </a>
                 )}
               </div>
-              <TextField label="Phone" type="tel" maxLength={40} placeholder="+63 2 8555 0100" value={form.phone ?? ''} onChange={(e) => set('phone', e.target.value)} />
+              <div>
+                <TextField label="Phone" type="tel" maxLength={40} placeholder="+63 2 8555 0100" value={form.phone ?? ''} onChange={(e) => set('phone', e.target.value)} />
+                {org?.phone && telTarget(org.phone) && (
+                  <a href={`tel:${telTarget(org.phone)}`} className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline">Call {org.name}</a>
+                )}
+              </div>
             </div>
             <TagInput label="Tags" value={form.tags} onChange={(t) => set('tags', t)} suggestions={knownTags} disabled={!editor} />
             <TextArea label="Notes" maxLength={5000} placeholder="Delivery at the back door, before 8 am." value={form.notes ?? ''} onChange={(e) => set('notes', e.target.value)} />

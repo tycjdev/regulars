@@ -150,7 +150,7 @@ describe('team page', () => {
 
   it('does not show invite tools to regular members, and offers Leave instead of Remove', async () => {
     renderTeam('member')
-    expect(await screen.findByRole('heading', { name: 'Team' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /^Team/ })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Invite someone' })).not.toBeInTheDocument()
     expect(api.listInvites).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: /leave/i })).toBeInTheDocument()

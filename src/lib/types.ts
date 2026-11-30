@@ -171,12 +171,15 @@ export interface Task {
 }
 export type TaskInput = Pick<Task, 'title' | 'due_on' | 'assignee_id' | 'contact_id' | 'deal_id'>
 
+/** How many activity log entries load at a time. */
+export const AUDIT_PAGE = 100
+
 export interface AuditEntry {
   id: number
   workspace_id: string
   actor_id: string | null
   actor_email: string | null
-  action: 'create' | 'update' | 'delete' | 'import'
+  action: 'create' | 'update' | 'delete' | 'import' | 'bulk' | 'merge'
   entity: string
   entity_id: string | null
   summary: string
@@ -200,6 +203,32 @@ export interface Plan { id: PlanId; name: string; contacts: number; companies: n
 export interface Usage { contacts: number; companies: number; deals: number }
 
 /* M8: reports */
+/* M10: saved views and bulk actions */
+/** quiet: only people not heard from (no timeline entry) for at least this many days. */
+export interface ContactFilters { q?: string; tag?: string; org?: string; quiet?: number }
+export interface SavedView {
+  id: string
+  workspace_id: string
+  user_id: string
+  page: 'contacts'
+  name: string
+  filters: ContactFilters
+  created_at: string
+}
+export type BulkOp = 'add_tag' | 'remove_tag' | 'delete'
+
+/** M10: the workspace's website lead form. Only owners and admins can see it. */
+export interface LeadForm {
+  workspace_id: string
+  key: string
+  enabled: boolean
+  tag: string
+  assignee_id: string | null
+  thanks: string
+  created_at: string
+}
+export type LeadFormPatch = Pick<LeadForm, 'enabled' | 'tag' | 'assignee_id' | 'thanks'>
+
 export interface Report {
   open_value: number; open_count: number; won_value: number; won_count: number; lost_count: number; contacts: number
   by_stage: { name: string; kind: 'open' | 'won' | 'lost'; count: number; value: number }[]

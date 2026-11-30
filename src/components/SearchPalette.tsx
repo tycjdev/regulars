@@ -7,7 +7,7 @@ const KIND: Record<SearchHit['kind'], { label: string; icon: LucideIcon; path: (
   contact: { label: 'Contacts', icon: Contact, path: (id) => `/contacts/${id}` },
   company: { label: 'Companies', icon: Building2, path: (id) => `/companies/${id}` },
   deal: { label: 'Deals', icon: SquareKanban, path: (id) => `/deals/${id}` },
-  task: { label: 'Tasks', icon: ListChecks, path: () => '/tasks' },
+  task: { label: 'Tasks', icon: ListChecks, path: (id) => `/tasks#task-${id}` },
 }
 
 /** Search everything in the workspace. Opens with Ctrl+K (⌘K on a Mac); arrows to move, Enter to open. */
@@ -18,6 +18,7 @@ export function SearchPalette({ base, workspaceId, open, onClose }: { base: stri
   const [hits, setHits] = useState<SearchHit[]>([])
   const [active, setActive] = useState(0)
   const [loading, setLoading] = useState(false)
+  const [failed, setFailed] = useState(false)
 
   useEffect(() => {
     if (!open) return
@@ -28,13 +29,13 @@ export function SearchPalette({ base, workspaceId, open, onClose }: { base: stri
   useEffect(() => {
     if (!open) return
     const term = q.trim()
-    if (!term) { setHits([]); return }
+    if (!term) { setHits([]); setFailed(false); return }
     setLoading(true)
     let stale = false
     const t = setTimeout(() => {
       searchWorkspace(workspaceId, term)
-        .then((h) => { if (!stale) { setHits(h); setActive(0) } })
-        .catch(() => { if (!stale) setHits([]) })
+        .then((h) => { if (!stale) { setHits(h); setActive(0); setFailed(false) } })
+        .catch(() => { if (!stale) { setHits([]); setFailed(true) } })
         .finally(() => { if (!stale) setLoading(false) })
     }, 180)
     return () => { stale = true; clearTimeout(t) }
@@ -45,6 +46,8 @@ export function SearchPalette({ base, workspaceId, open, onClose }: { base: stri
   const go = (h: SearchHit) => { onClose(); navigate(base + KIND[h.kind].path(h.id)) }
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') { e.preventDefault(); onClose() }
+    // The box is the only thing to type in; Tab would otherwise wander to the page behind the dialog.
+    else if (e.key === 'Tab') { e.preventDefault() }
     else if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(a + 1, hits.length - 1)) }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)) }
     else if (e.key === 'Enter' && hits[active]) { e.preventDefault(); go(hits[active]) }
@@ -66,7 +69,8 @@ export function SearchPalette({ base, workspaceId, open, onClose }: { base: stri
         </div>
         <div id="search-results" role="listbox" aria-label="Results" className="max-h-[55vh] overflow-y-auto p-2">
           {!q.trim() && <p className="px-3 py-6 text-center text-sm text-mute">Type a name, email, company, deal or task.</p>}
-          {q.trim() && !loading && hits.length === 0 && <p className="px-3 py-6 text-center text-sm text-mute">Nothing matches “{q.trim()}”.</p>}
+          {q.trim() && !loading && failed && <p role="alert" className="px-3 py-6 text-center text-sm font-semibold text-red-700">Search isn’t working right now. Please try again in a moment.</p>}
+          {q.trim() && !loading && !failed && hits.length === 0 && <p className="px-3 py-6 text-center text-sm text-mute">Nothing matches “{q.trim()}”.</p>}
           {groups.map(({ k, items }) => (
             <div key={k} className="mb-1">
               <p className="px-3 pb-1 pt-2 font-mono text-[10px] font-semibold uppercase tracking-[.14em] text-mute">{KIND[k].label}</p>

@@ -67,6 +67,21 @@ describe('the activity page', () => {
     expect(screen.queryByText('Northside Dental')).not.toBeInTheDocument()
   })
 
+  it('loads 100 at a time: "Load older" fetches the page before the oldest one shown, until there is nothing left', async () => {
+    const page = (from: number, n: number) => Array.from({ length: n }, (_, i) => entry(from - i, 'create', 'contact', `Contact ${from - i}`))
+    api.listAudit.mockResolvedValueOnce(page(250, 100)).mockResolvedValueOnce(page(150, 100)).mockResolvedValueOnce(page(50, 50))
+    renderAt('/app/w/ws-cafe/activity', 'u-maya')
+    expect(await screen.findByText('Showing 100 entries.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Load older' }))
+    expect(await screen.findByText('Showing 200 entries.')).toBeInTheDocument()
+    expect(api.listAudit).toHaveBeenLastCalledWith('ws-cafe', 151)
+    await userEvent.click(screen.getByRole('button', { name: 'Load older' }))
+    expect(await screen.findByText('Showing 250 entries.')).toBeInTheDocument()
+    expect(api.listAudit).toHaveBeenLastCalledWith('ws-cafe', 51)
+    expect(screen.queryByRole('button', { name: 'Load older' })).not.toBeInTheDocument()
+    expect(screen.getByText('That’s everything')).toBeInTheDocument()
+  }, 20_000)   // renders 250 entries
+
   it('is only for owners and admins, and the menu hides it from others', async () => {
     renderAt('/app/w/ws-cafe/activity', 'u-ben')
     expect(await screen.findByText('Only owners and admins can see the activity log.')).toBeInTheDocument()

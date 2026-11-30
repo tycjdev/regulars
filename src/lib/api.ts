@@ -4,11 +4,58 @@
  */
 import { supabase } from './supabase'
 import { browserTimezone } from './format'
-import type { AiChat, AiQuota, ChatRules, AskLink, AskTurn, Billing, Plan, PlanId, Report, Subscription, Usage, Activity, ActivityKind, AuditEntry, Contact, ContactInput, Task, TaskInput, CustomField, Deal, DealInput, LostReason, FieldKind, Stage, Invite, InviteInfo, Member, Organization, OrganizationInput, Role, Workspace } from './types'
+import type { AiChat, AiQuota, ChatRules, AskLink, AskTurn, Billing, Plan, PlanId, Report, Subscription, Usage, Activity, ActivityKind, AuditEntry, Contact, ContactInput, Task, TaskInput, CustomField, Deal, DealInput, LostReason, SavedView, ContactFilters, BulkOp, LeadForm, LeadFormPatch, FieldKind, Stage, Invite, InviteInfo, Member, Organization, OrganizationInput, Role, Workspace } from './types'
+import { AUDIT_PAGE } from './types'
 
-/** Turn Supabase errors into plain messages people can act on. */
-function fail(error: { message: string } | null): never {
-  throw new Error(error?.message ?? 'Something went wrong. Please try again.')
+/* ------------------------------------------------------------------ instant page switching (M10)
+ * Lists you opened in the last 30 seconds show at once when you come back to a page. Any change made through this
+ * file clears everything, so your own edits always show; so do teammates' deal moves (via Realtime) and signing in
+ * or out, so nothing carries over between people sharing a browser.
+ */
+const TTL = 30_000
+const cache = new Map<string, { at: number; value: Promise<unknown> }>()
+export function forget() { cache.clear() }
+function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
+  const hit = cache.get(key)
+  if (hit && Date.now() - hit.at < TTL) return hit.value.then((v) => structuredClone(v)) as Promise<T>
+  const value = load()
+  cache.set(key, { at: Date.now(), value })
+  value.catch(() => cache.delete(key))   // a failed load isn't remembered
+  return value.then((v) => structuredClone(v))
+}
+supabase.auth.onAuthStateChange(() => forget())
+
+export const listContacts = (workspaceId: string) => cached(`contacts:${workspaceId}`, () => load_listContacts(workspaceId))
+export const listOrganizations = (workspaceId: string) => cached(`orgs:${workspaceId}`, () => load_listOrganizations(workspaceId))
+export const listStages = (workspaceId: string) => cached(`stages:${workspaceId}`, () => load_listStages(workspaceId))
+export const listDeals = (workspaceId: string) => cached(`deals:${workspaceId}`, () => load_listDeals(workspaceId))
+export const listFields = (workspaceId: string) => cached(`fields:${workspaceId}`, () => load_listFields(workspaceId))
+export const listTasks = (workspaceId: string) => cached(`tasks:${workspaceId}`, () => load_listTasks(workspaceId))
+export const listMembers = (workspaceId: string) => cached(`members:${workspaceId}`, () => load_listMembers(workspaceId))
+export const getReport = (workspaceId: string) => cached(`report:${workspaceId}`, () => load_getReport(workspaceId))
+
+/**
+ * Turn Supabase errors into plain messages people can act on. Regulars' own database rules already raise plain
+ * sentences, so those pass through. Postgres's built-in messages ("violates check constraint ...") never reach people:
+ * they get a plain sentence for the kind of problem instead.
+ */
+const RAW = /violates|constraint|relation |column |syntax|duplicate key|invalid input|permission denied|row-level security|function .* does not exist|JWT|PGRST/i
+const PLAIN: Record<string, string> = {
+  '23505': 'That already exists. Try a different name.',
+  '23514': 'One of those values isn’t allowed. Check the form and try again.',
+  '23503': 'That’s still being used somewhere else, so it can’t be changed or removed yet.',
+  '23502': 'Something required is missing. Check the form and try again.',
+  '22001': 'One of those is too long. Please shorten it.',
+  '22P02': 'One of those values isn’t in the right format.',
+  '42501': 'You don’t have permission to do that in this workspace.',
+}
+export function plainError(error: { message?: string; code?: string } | null): string {
+  const msg = error?.message ?? ''
+  if (msg && !RAW.test(msg)) return msg
+  return (error?.code && PLAIN[error.code]) || 'Something went wrong. Please try again.'
+}
+function fail(error: { message: string; code?: string } | null): never {
+  throw new Error(plainError(error))
 }
 
 export async function listWorkspaces(): Promise<Workspace[]> {
@@ -18,24 +65,27 @@ export async function listWorkspaces(): Promise<Workspace[]> {
 }
 
 export async function createWorkspace(name: string, currency = 'USD', timezone = browserTimezone()): Promise<Workspace> {
+  forget()   // a change: the next page shows fresh data
   const { data, error } = await supabase.rpc('create_workspace', { ws_name: name.trim(), ws_currency: currency, ws_timezone: timezone })
   if (error) fail(error)
   return data as Workspace
 }
 
 export async function updateWorkspace(id: string, changes: { name: string; currency: string; timezone: string }): Promise<void> {
+  forget()   // a change: the next page shows fresh data
   const { data, error } = await supabase.from('workspaces').update({ name: changes.name.trim(), currency: changes.currency, timezone: changes.timezone }).eq('id', id).select('id')
   if (error) fail(error)
   if (!data?.length) throw new Error('Only owners and admins can change workspace settings.')
 }
 
-export async function listMembers(workspaceId: string): Promise<Member[]> {
+async function load_listMembers(workspaceId: string): Promise<Member[]> {
   const { data, error } = await supabase.from('members').select('*').eq('workspace_id', workspaceId).order('created_at')
   if (error) fail(error)
   return data
 }
 
 export async function removeMember(workspaceId: string, userId: string): Promise<void> {
+  forget()   // a change: the next page shows fresh data
   const { error } = await supabase.from('members').delete().eq('workspace_id', workspaceId).eq('user_id', userId)
   if (error) fail(error)
 }
@@ -52,6 +102,7 @@ export async function listInvites(workspaceId: string): Promise<Invite[]> {
 }
 
 export async function createInvite(workspaceId: string, email: string, role: Role, invitedBy: string): Promise<Invite> {
+  forget()   // a change: the next page shows fresh data
   const { data, error } = await supabase
     .from('invites')
     .insert({ workspace_id: workspaceId, email: email.trim().toLowerCase(), role, invited_by: invitedBy })
@@ -65,6 +116,7 @@ export async function createInvite(workspaceId: string, email: string, role: Rol
 }
 
 export async function cancelInvite(id: string): Promise<void> {
+  forget()   // a change: the next page shows fresh data
   const { error } = await supabase.from('invites').delete().eq('id', id)
   if (error) fail(error)
 }
@@ -76,6 +128,7 @@ export async function getInvite(token: string): Promise<InviteInfo | null> {
 }
 
 export async function acceptInvite(token: string): Promise<string> {
+  forget()   // a change: the next page shows fresh data
   const { data, error } = await supabase.rpc('accept_invite', { invite_token: token })
   if (error) fail(error)
   return data as string
@@ -89,7 +142,7 @@ export const inviteLink = (token: string) => `${window.location.origin}/invite/$
 const clean = <T extends Record<string, unknown>>(input: T): T =>
   Object.fromEntries(Object.entries(input).map(([k, v]) => [k, typeof v === 'string' ? v.trim() || null : v])) as T
 
-export async function listContacts(workspaceId: string): Promise<Contact[]> {
+async function load_listContacts(workspaceId: string): Promise<Contact[]> {
   const { data, error } = await supabase.from('contacts').select('*').eq('workspace_id', workspaceId).order('name')
   if (error) fail(error)
   return data
@@ -102,6 +155,7 @@ export async function getContact(id: string): Promise<Contact | null> {
 }
 
 export async function saveContact(workspaceId: string, input: ContactInput, userId: string, id?: string): Promise<Contact> {
+  forget()   // a change: the next page shows fresh data
   const row = clean({ ...input, name: input.name })
   const query = id
     ? supabase.from('contacts').update(row).eq('id', id)
@@ -112,11 +166,12 @@ export async function saveContact(workspaceId: string, input: ContactInput, user
 }
 
 export async function deleteContact(id: string): Promise<void> {
+  forget()   // a change: the next page shows fresh data
   const { error } = await supabase.from('contacts').delete().eq('id', id)
   if (error) fail(error)
 }
 
-export async function listOrganizations(workspaceId: string): Promise<Organization[]> {
+async function load_listOrganizations(workspaceId: string): Promise<Organization[]> {
   const { data, error } = await supabase.from('organizations').select('*').eq('workspace_id', workspaceId).order('name')
   if (error) fail(error)
   return data
@@ -129,6 +184,7 @@ export async function getOrganization(id: string): Promise<Organization | null> 
 }
 
 export async function saveOrganization(workspaceId: string, input: OrganizationInput, userId: string, id?: string): Promise<Organization> {
+  forget()   // a change: the next page shows fresh data
   const row = clean({ ...input })
   const query = id
     ? supabase.from('organizations').update(row).eq('id', id)
@@ -139,17 +195,19 @@ export async function saveOrganization(workspaceId: string, input: OrganizationI
 }
 
 export async function deleteOrganization(id: string): Promise<void> {
+  forget()   // a change: the next page shows fresh data
   const { error } = await supabase.from('organizations').delete().eq('id', id)
   if (error) fail(error)
 }
 
-export async function listFields(workspaceId: string): Promise<CustomField[]> {
+async function load_listFields(workspaceId: string): Promise<CustomField[]> {
   const { data, error } = await supabase.from('custom_fields').select('*').eq('workspace_id', workspaceId).order('position').order('created_at')
   if (error) fail(error)
   return data
 }
 
 export async function addField(workspaceId: string, label: string, kind: FieldKind, position: number): Promise<CustomField> {
+  forget()   // a change: the next page shows fresh data
   const { data, error } = await supabase.from('custom_fields').insert({ workspace_id: workspaceId, label: label.trim(), kind, position }).select().single()
   if (error) {
     if (error.code === '23505') throw new Error('There is already a field with that name.')
@@ -159,6 +217,7 @@ export async function addField(workspaceId: string, label: string, kind: FieldKi
 }
 
 export async function deleteField(id: string): Promise<void> {
+  forget()   // a change: the next page shows fresh data
   const { error } = await supabase.from('custom_fields').delete().eq('id', id)
   if (error) fail(error)
 }
@@ -168,13 +227,13 @@ export async function deleteField(id: string): Promise<void> {
 /** Postgres numeric can arrive as a string; the board wants numbers. */
 const normalizeDeal = (d: Deal): Deal => ({ ...d, value: d.value === null ? null : Number(d.value) })
 
-export async function listStages(workspaceId: string): Promise<Stage[]> {
+async function load_listStages(workspaceId: string): Promise<Stage[]> {
   const { data, error } = await supabase.from('pipeline_stages').select('*').eq('workspace_id', workspaceId).order('position')
   if (error) fail(error)
   return data
 }
 
-export async function listDeals(workspaceId: string): Promise<Deal[]> {
+async function load_listDeals(workspaceId: string): Promise<Deal[]> {
   const { data, error } = await supabase.from('deals').select('*').eq('workspace_id', workspaceId).order('position')
   if (error) fail(error)
   return (data as Deal[]).map(normalizeDeal)
@@ -187,6 +246,7 @@ export async function getDeal(id: string): Promise<Deal | null> {
 }
 
 export async function saveDeal(workspaceId: string, input: DealInput, userId: string, id?: string): Promise<Deal> {
+  forget()   // a change: the next page shows fresh data
   const row = clean({ ...input })
   const query = id
     ? supabase.from('deals').update(row).eq('id', id)
@@ -198,6 +258,7 @@ export async function saveDeal(workspaceId: string, input: DealInput, userId: st
 
 /** Drag and drop: put a deal in a stage at a position. */
 export async function moveDeal(id: string, stageId: string, position: number): Promise<void> {
+  forget()   // a change: the next page shows fresh data
   const { data, error } = await supabase.from('deals').update({ stage_id: stageId, position }).eq('id', id).select('id')
   if (error) fail(error)
   if (!data?.length) throw new Error('You can’t move deals in this workspace.')
@@ -205,11 +266,13 @@ export async function moveDeal(id: string, stageId: string, position: number): P
 
 /** Why a lost deal was lost. The database clears it again if the deal is reopened. */
 export async function setLostReason(id: string, reason: LostReason | null): Promise<void> {
+  forget()   // a change: the next page shows fresh data
   const { error } = await supabase.from('deals').update({ lost_reason: reason }).eq('id', id)
   if (error) fail(error)
 }
 
 export async function deleteDeal(id: string): Promise<void> {
+  forget()   // a change: the next page shows fresh data
   const { error } = await supabase.from('deals').delete().eq('id', id)
   if (error) fail(error)
 }
@@ -224,6 +287,7 @@ export function subscribeDeals(workspaceId: string, onChange: (c: DealChange) =>
   const channel = supabase
     .channel(`deals:${workspaceId}`)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'deals', filter: `workspace_id=eq.${workspaceId}` }, (msg) => {
+      forget()
       if (msg.eventType === 'DELETE') onChange({ type: 'delete', id: (msg.old as { id: string }).id })
       else onChange({ type: 'upsert', deal: normalizeDeal(msg.new as Deal) })
     })
@@ -240,6 +304,7 @@ export async function listActivities(contactId: string): Promise<Activity[]> {
 }
 
 export async function addActivity(workspaceId: string, contactId: string, kind: ActivityKind, body: string, userId: string): Promise<Activity> {
+  forget()   // a change: the next page shows fresh data
   const { data, error } = await supabase.from('activities')
     .insert({ workspace_id: workspaceId, contact_id: contactId, kind, body: body.trim(), created_by: userId }).select().single()
   if (error) fail(error)
@@ -247,18 +312,20 @@ export async function addActivity(workspaceId: string, contactId: string, kind: 
 }
 
 export async function deleteActivity(id: string): Promise<void> {
+  forget()   // a change: the next page shows fresh data
   const { data, error } = await supabase.from('activities').delete().eq('id', id).select('id')
   if (error) fail(error)
   if (!data?.length) throw new Error('Only the person who wrote it, or an admin, can delete this.')
 }
 
-export async function listTasks(workspaceId: string): Promise<Task[]> {
+async function load_listTasks(workspaceId: string): Promise<Task[]> {
   const { data, error } = await supabase.from('tasks').select('*').eq('workspace_id', workspaceId).order('due_on', { nullsFirst: false }).order('created_at')
   if (error) fail(error)
   return data
 }
 
 export async function saveTask(workspaceId: string, input: TaskInput, userId: string, id?: string): Promise<Task> {
+  forget()   // a change: the next page shows fresh data
   const row = clean({ ...input })
   const query = id
     ? supabase.from('tasks').update(row).eq('id', id)
@@ -269,18 +336,21 @@ export async function saveTask(workspaceId: string, input: TaskInput, userId: st
 }
 
 export async function setTaskDone(id: string, done: boolean): Promise<Task> {
+  forget()   // a change: the next page shows fresh data
   const { data, error } = await supabase.from('tasks').update({ done_at: done ? new Date().toISOString() : null }).eq('id', id).select().single()
   if (error) fail(error)
   return data
 }
 
 export async function deleteTask(id: string): Promise<void> {
+  forget()   // a change: the next page shows fresh data
   const { error } = await supabase.from('tasks').delete().eq('id', id)
   if (error) fail(error)
 }
 
 /** Turn your own morning email on or off for one workspace. */
 export async function setDailyDigest(workspaceId: string, userId: string, on: boolean): Promise<void> {
+  forget()   // a change: the next page shows fresh data
   const { error } = await supabase.from('members').update({ daily_digest: on }).eq('workspace_id', workspaceId).eq('user_id', userId)
   if (error) fail(error)
 }
@@ -300,20 +370,161 @@ export type ImportRow = { name: string; email?: string; phone?: string; title?: 
 export type ImportResult = { created: number; skipped: number; companies_created: number }
 
 export async function importContacts(workspaceId: string, rows: ImportRow[]): Promise<ImportResult> {
+  forget()   // a change: the next page shows fresh data
   const { data, error } = await supabase.rpc('import_contacts', { ws: workspaceId, rows })
   if (error) fail(error)
   return data as ImportResult
 }
 
+/* ------------------------------------------------------------------ M10: saved views and bulk actions */
+
+/** Your own saved views on a list. Nobody else sees them. */
+export async function listViews(workspaceId: string, page: SavedView['page']): Promise<SavedView[]> {
+  const { data, error } = await supabase.from('saved_views').select('*').eq('workspace_id', workspaceId).eq('page', page).order('created_at')
+  if (error) fail(error)
+  return data as SavedView[]
+}
+
+export async function saveView(workspaceId: string, userId: string, page: SavedView['page'], name: string, filters: ContactFilters): Promise<SavedView> {
+  forget()   // a change: the next page shows fresh data
+  const { data, error } = await supabase.from('saved_views')
+    .insert({ workspace_id: workspaceId, user_id: userId, page, name: name.trim(), filters }).select().single()
+  if (error) {
+    if (error.code === '23505') throw new Error('You already have a view with that name.')
+    fail(error)
+  }
+  return data as SavedView
+}
+
+export async function deleteView(id: string): Promise<void> {
+  forget()   // a change: the next page shows fresh data
+  const { error } = await supabase.from('saved_views').delete().eq('id', id)
+  if (error) fail(error)
+}
+
+/** Tag, untag or delete many companies at once. Returns how many changed. */
+export async function bulkCompanies(workspaceId: string, ids: string[], op: BulkOp, tag?: string): Promise<number> {
+  forget()
+  const { data, error } = await supabase.rpc('bulk_companies', { ws: workspaceId, ids, op, tag: tag ?? null })
+  if (error) fail(error)
+  return data as number
+}
+
+/** Tag, untag or delete many contacts at once. Returns how many changed. */
+export async function bulkContacts(workspaceId: string, ids: string[], op: BulkOp, tag?: string): Promise<number> {
+  forget()   // a change: the next page shows fresh data
+  const { data, error } = await supabase.rpc('bulk_contacts', { ws: workspaceId, ids, op, tag: tag ?? null })
+  if (error) fail(error)
+  return data as number
+}
+
+/** Fold `other` into `keep`: its timeline, tasks and deals move over, then it's deleted. */
+export async function mergeContacts(workspaceId: string, keep: string, other: string): Promise<{ activities: number; tasks: number; deals: number }> {
+  forget()   // a change: the next page shows fresh data
+  const { data, error } = await supabase.rpc('merge_contacts', { ws: workspaceId, keep, other })
+  if (error) fail(error)
+  return data as { activities: number; tasks: number; deals: number }
+}
+
+/* ------------------------------------------------------------------ M10: the website lead form */
+
+export async function getLeadForm(workspaceId: string): Promise<LeadForm | null> {
+  const { data, error } = await supabase.from('lead_forms').select('*').eq('workspace_id', workspaceId).maybeSingle()
+  if (error) fail(error)
+  return data as LeadForm | null
+}
+
+export async function createLeadForm(workspaceId: string, assigneeId: string): Promise<LeadForm> {
+  forget()   // a change: the next page shows fresh data
+  const { data, error } = await supabase.from('lead_forms').insert({ workspace_id: workspaceId, assignee_id: assigneeId }).select().single()
+  if (error) fail(error)
+  return data as LeadForm
+}
+
+export async function updateLeadForm(workspaceId: string, patch: Partial<LeadFormPatch>): Promise<LeadForm> {
+  forget()   // a change: the next page shows fresh data
+  const { data, error } = await supabase.from('lead_forms').update(patch).eq('workspace_id', workspaceId).select().single()
+  if (error) fail(error)
+  return data as LeadForm
+}
+
+/** A new link; the old one stops working at once. */
+export async function newLeadKey(workspaceId: string): Promise<string> {
+  forget()   // a change: the next page shows fresh data
+  const { data, error } = await supabase.rpc('new_lead_key', { ws: workspaceId })
+  if (error) fail(error)
+  return data as string
+}
+
+/** For the public form page: the business's name and whether the form is open. Null for an unknown link. */
+export async function leadFormInfo(key: string): Promise<{ business: string; open: boolean } | null> {
+  const { data, error } = await supabase.rpc('lead_form_info', { form_key: key })
+  if (error) fail(error)
+  return data as { business: string; open: boolean } | null
+}
+
+/** Send an enquiry from the public form page. Returns the business's thank-you message. */
+export async function sendLead(fields: { key: string; name: string; email: string; phone: string; message: string; website: string }): Promise<string> {
+  forget()   // a change: the next page shows fresh data
+  const { data, error } = await supabase.functions.invoke('lead', { body: fields })
+  if (error) {
+    // The function answers with { message } for anything the visitor should read.
+    const body = await (error as { context?: Response }).context?.json?.().catch(() => null)
+    throw new Error(body?.message ?? 'Couldn’t send that. Please try again.')
+  }
+  return (data as { message: string }).message
+}
+
+/** Where a website's own HTML form should post. */
+export const LEAD_ENDPOINT = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/lead`
+
+/* ------------------------------------------------------------------ M10: from the review */
+
+/** When each contact was last heard from (their latest timeline entry, or when they were added). */
+export async function contactLastTouch(workspaceId: string): Promise<Map<string, string>> {
+  const { data, error } = await supabase.rpc('contact_last_touch', { ws: workspaceId })
+  if (error) fail(error)
+  return new Map((data as { contact_id: string; last_at: string }[]).map((r) => [r.contact_id, r.last_at]))
+}
+
+export async function addStage(workspaceId: string, name: string, winChance: number): Promise<void> {
+  forget()
+  const { error } = await supabase.rpc('add_stage', { ws: workspaceId, stage_name: name, chance: winChance })
+  if (error) fail(error)
+}
+
+export async function updateStage(id: string, patch: { name?: string; win_chance?: number }): Promise<void> {
+  forget()
+  const { data, error } = await supabase.from('pipeline_stages').update(patch).eq('id', id).select('id')
+  if (error) fail(error)
+  if (!data?.length) throw new Error('Only owners and admins can change the stages.')
+}
+
+export async function moveStage(workspaceId: string, id: string, direction: -1 | 1): Promise<void> {
+  forget()
+  const { error } = await supabase.rpc('move_stage', { ws: workspaceId, stage: id, direction })
+  if (error) fail(error)
+}
+
+export async function removeStage(workspaceId: string, id: string): Promise<void> {
+  forget()
+  const { error } = await supabase.rpc('remove_stage', { ws: workspaceId, stage: id })
+  if (error) fail(error)
+}
+
 /* ------------------------------------------------------------------ M6: audit log and roles */
 
-export async function listAudit(workspaceId: string, limit = 200): Promise<AuditEntry[]> {
-  const { data, error } = await supabase.from('audit_log').select('*').eq('workspace_id', workspaceId).order('at', { ascending: false }).limit(limit)
+/** A page of the activity log, newest first. Pass the oldest id you already have to get the page before it. */
+export async function listAudit(workspaceId: string, before?: number): Promise<AuditEntry[]> {
+  let q = supabase.from('audit_log').select('*').eq('workspace_id', workspaceId)
+  if (before !== undefined) q = q.lt('id', before)
+  const { data, error } = await q.order('id', { ascending: false }).limit(AUDIT_PAGE)
   if (error) fail(error)
   return data
 }
 
 export async function changeRole(workspaceId: string, userId: string, role: Role): Promise<void> {
+  forget()   // a change: the next page shows fresh data
   const { error } = await supabase.rpc('change_role', { ws: workspaceId, member_id: userId, new_role: role })
   if (error) fail(error)
 }
@@ -341,10 +552,12 @@ async function billingAction<T>(action: string, workspaceId: string): Promise<T>
 
 /** Pro is priced per user: after someone joins or leaves, tell Paddle. Never blocks the page if it fails. */
 export async function syncSeats(workspaceId: string): Promise<void> {
+  forget()   // a change: the next page shows fresh data
   try { await billingAction('sync-seats', workspaceId) } catch { /* the next change, or the billing page, retries */ }
 }
 
 export async function openBillingPortal(workspaceId: string): Promise<string> {
+  forget()   // a change: the next page shows fresh data
   const { url } = await billingAction<{ url?: string }>('portal', workspaceId)
   if (!url) throw new Error('Could not open the billing portal. Please try again.')
   return url
@@ -369,7 +582,7 @@ export async function getUsage(workspaceId: string): Promise<Usage> {
 
 /* ------------------------------------------------------------------ M8: reports */
 
-export async function getReport(workspaceId: string): Promise<Report> {
+async function load_getReport(workspaceId: string): Promise<Report> {
   const { data, error } = await supabase.rpc('workspace_report', { ws: workspaceId })
   if (error) fail(error)
   const r = data as Report
@@ -433,6 +646,7 @@ export async function getChatRules(): Promise<ChatRules> {
 }
 
 export async function deleteChat(chatId: string): Promise<void> {
+  forget()   // a change: the next page shows fresh data
   const { error } = await supabase.from('ai_chats').delete().eq('id', chatId)
   if (error) fail(error)
 }

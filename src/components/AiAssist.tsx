@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Check, Copy, Mail, RotateCcw, Sparkles } from 'lucide-react'
+import { Mail, RotateCcw, Sparkles } from 'lucide-react'
+import { CopyButton } from './CopyButton'
 import { aiDraft, aiSummary, getAiQuota } from '../lib/api'
 import type { AiQuota } from '../lib/types'
 import { Alert, Button, TextArea, TextField, messageOf } from './ui'
@@ -31,16 +32,6 @@ export function useQuota(workspaceId: string) {
 
 const AI_NOTE = 'Written by AI from this contact’s notes and timeline. Check it before you rely on it.'
 
-function CopyButton({ text, label }: { text: string; label: string }) {
-  const [done, setDone] = useState(false)
-  return (
-    <Button type="button" variant="secondary" size="sm" onClick={() => {
-      navigator.clipboard?.writeText(text).then(() => { setDone(true); setTimeout(() => setDone(false), 2000) }).catch(() => {})
-    }}>
-      {done ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}{done ? 'Copied' : label}
-    </Button>
-  )
-}
 
 /**
  * What the AI wrote for a contact stays for this browser tab (until it's closed), so switching between Summarize and
