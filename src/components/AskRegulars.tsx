@@ -19,7 +19,7 @@ type Shown = AskTurn & { links?: AskLink[] }
  * Questions about the business in your own words. The AI answers using read-only lookups that run with your own
  * rights; it can't change anything. The conversation lives only on this page: nothing is saved.
  */
-export function AskRegulars({ workspaceId }: { workspaceId: string }) {
+export function AskRegulars({ workspaceId, standalone = false }: { workspaceId: string; standalone?: boolean }) {
   const [quota, setQuota] = useQuota(workspaceId)
   const [turns, setTurns] = useState<Shown[]>([])
   const [text, setText] = useState('')
@@ -50,14 +50,16 @@ export function AskRegulars({ workspaceId }: { workspaceId: string }) {
 
   return (
     <section aria-labelledby="ask-h" className="card mb-6 p-6 sm:p-8">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span className="inline-flex h-12 w-12 items-center justify-center rounded-[14px] bg-brand text-white"><MessageCircleQuestion size={22} aria-hidden="true" /></span>
-          <div>
-            <h2 id="ask-h" className="text-lg font-bold">Ask Regulars</h2>
-            <p className="text-sm text-sub">Ask about your customers, deals and tasks in your own words. Each question uses one AI request.</p>
+      <div className={`flex flex-wrap items-start gap-3 ${standalone ? 'justify-end' : 'justify-between'}`}>
+        {standalone ? <h2 id="ask-h" className="sr-only">Conversation</h2> : (
+          <div className="flex items-center gap-3">
+            <span className="inline-flex h-12 w-12 items-center justify-center rounded-[14px] bg-brand text-white"><MessageCircleQuestion size={22} aria-hidden="true" /></span>
+            <div>
+              <h2 id="ask-h" className="text-lg font-bold">Ask Regulars</h2>
+              <p className="text-sm text-sub">Ask about your customers, deals and tasks in your own words. Each question uses one AI request.</p>
+            </div>
           </div>
-        </div>
+        )}
         {turns.length > 0 && (
           <Button type="button" variant="ghost" size="sm" onClick={() => { setTurns([]); setError(null) }} disabled={busy}>
             <RotateCcw size={15} aria-hidden="true" />New question
@@ -66,7 +68,7 @@ export function AskRegulars({ workspaceId }: { workspaceId: string }) {
       </div>
 
       {turns.length > 0 && (
-        <ol className="mt-5 space-y-4" aria-label="Conversation" aria-live="polite">
+        <ol className={`space-y-4 ${standalone && turns.length ? '' : 'mt-5'}`} aria-label="Conversation" aria-live="polite">
           {turns.map((t, i) => (
             <li key={i} className={t.role === 'user' ? 'flex justify-end' : ''}>
               {t.role === 'user' ? (

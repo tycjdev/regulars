@@ -5,8 +5,6 @@ import { useWorkspace } from './WorkspaceLayout'
 import { getReport, listTasks } from '../../lib/api'
 import type { Report } from '../../lib/types'
 import { Dashboard } from '../../components/Dashboard'
-import { CallToday } from '../../components/AiAssist'
-import { AskRegulars } from '../../components/AskRegulars'
 import { useAuth } from '../../lib/auth'
 import { canManageTeam } from '../../lib/types'
 import { groupTasks, todayIn } from '../../lib/tasks'
@@ -35,8 +33,6 @@ export default function WorkspaceHome() {
         subtitle={members.length === 1 ? 'Just you so far.' : `${members.length} people on this team.`}
       />
 
-      <AskRegulars workspaceId={workspace.id} />
-      <CallToday workspaceId={workspace.id} />
 
       {report && <div className="mb-10"><Dashboard report={report} currency={workspace.currency} /></div>}
 

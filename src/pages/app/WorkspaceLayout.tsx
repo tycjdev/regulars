@@ -84,6 +84,7 @@ const NAV: NavItem[] = [
   { to: '/deals', label: 'Deals', icon: SquareKanban },
   { to: '/contacts', label: 'Contacts', icon: Contact },
   { to: '/companies', label: 'Companies', icon: Building2 },
+  { to: '/ask', label: 'Ask AI', icon: Sparkles },
 ]
 const NAV2: NavItem[] = [
   { to: '/team', label: 'Team', icon: Users },
