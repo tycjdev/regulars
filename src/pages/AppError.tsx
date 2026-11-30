@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useRouteError } from 'react-router'
 import { RefreshCw } from 'lucide-react'
 import { AuthShell, Button } from '../components/ui'
-import { isStaleVersionError, reloadOnce } from '../lib/freshVersion'
+import { isStaleVersionError, refreshAppFiles, reloadOnce } from '../lib/freshVersion'
 import { Spinner } from '../components/ui'
 
 /** Shown instead of React Router's developer error screen when a page can't load. */
@@ -11,7 +11,7 @@ export default function AppError() {
   const stale = isStaleVersionError(err)
   // The address bar already shows the page you clicked, so one reload lands you there on the new version.
   const [reloading] = useState(() => stale && reloadOnce(() => {}))
-  useEffect(() => { if (reloading) window.location.reload() }, [reloading])
+  useEffect(() => { if (reloading) void refreshAppFiles().finally(() => window.location.reload()) }, [reloading])
   if (reloading) return <Spinner label="Getting the latest version" />
   return (
     <AuthShell
@@ -19,7 +19,7 @@ export default function AppError() {
       subtitle={stale ? 'A new version went live while this tab was open. Reload to get it.' : 'This page couldn’t load. Reloading usually fixes it.'}
       footer={<Link className="font-semibold text-brand hover:underline" to="/app">Go to your workspaces</Link>}
     >
-      <Button className="w-full" onClick={() => window.location.reload()}><RefreshCw size={18} aria-hidden="true" />Reload</Button>
+      <Button className="w-full" onClick={() => void refreshAppFiles().finally(() => window.location.reload())}><RefreshCw size={18} aria-hidden="true" />Reload</Button>
     </AuthShell>
   )
 }

@@ -23,3 +23,19 @@ export function reloadOnce(reload: () => void = () => window.location.reload()):
   reload()
   return true
 }
+
+/**
+ * While a new version is going live, the server can briefly answer a request for one of the app's files with the
+ * HTML page instead. Files under /assets/ are cached for a year, so the browser keeps that wrong copy and a plain
+ * reload reads it again. So before reloading, fetch a fresh copy of every app file this page has asked for: that
+ * replaces whatever the browser saved. Failures are ignored; the reload still happens.
+ */
+export async function refreshAppFiles(): Promise<void> {
+  const urls = new Set<string>()
+  try {
+    for (const r of performance.getEntriesByType('resource')) if (r.name.includes('/assets/')) urls.add(r.name)
+  } catch { /* no timing data: fall back to the files in the page */ }
+  document.querySelectorAll<HTMLScriptElement | HTMLLinkElement>('script[src*="/assets/"], link[href*="/assets/"]')
+    .forEach((el) => urls.add('src' in el && el.src ? el.src : (el as HTMLLinkElement).href))
+  await Promise.allSettled([...urls].map((u) => fetch(u, { cache: 'reload' })))
+}

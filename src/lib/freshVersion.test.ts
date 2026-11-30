@@ -17,3 +17,16 @@ describe('picking up a new version after a deploy', () => {
     expect(reload).toHaveBeenCalledTimes(1)
   })
 })
+
+it('refreshes every app file the page used, past the browser cache, before reloading', async () => {
+  const { refreshAppFiles } = await import('./freshVersion')
+  const fetcher = vi.fn(async () => new Response(''))
+  vi.stubGlobal('fetch', fetcher)
+  vi.spyOn(performance, 'getEntriesByType').mockReturnValue([
+    { name: 'https://crm.tycj.dev/assets/api-abc.js' }, { name: 'https://crm.tycj.dev/fonts/x.woff2' },
+  ] as unknown as PerformanceEntryList)
+  await refreshAppFiles()
+  expect(fetcher).toHaveBeenCalledTimes(1)
+  expect(fetcher).toHaveBeenCalledWith('https://crm.tycj.dev/assets/api-abc.js', { cache: 'reload' })
+  vi.unstubAllGlobals()
+})
