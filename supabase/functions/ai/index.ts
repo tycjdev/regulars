@@ -259,10 +259,12 @@ Deno.serve(async (req) => {
         chatId = chat?.id ?? null
       }
       if (chatId) {
-        await admin.from('ai_messages').insert([
-          { chat_id: chatId, role: 'user', text: question },
+        // Both rows carry every column: in a multi-row insert, a column one row leaves out is sent as null.
+        const { error } = await admin.from('ai_messages').insert([
+          { chat_id: chatId, role: 'user', text: question, links: [] },
           { chat_id: chatId, role: 'assistant', text: answer.slice(0, 4000), links },
         ])
+        if (error) console.error('chat messages save failed', error.message)
         await admin.from('ai_chats').update({ updated_at: new Date().toISOString() }).eq('id', chatId)
       }
       return reply({ chat_id: chatId, answer, links, quota })
