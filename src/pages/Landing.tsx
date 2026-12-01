@@ -34,12 +34,12 @@ const FEATURES = [
 ]
 
 const FAQ = [
-  { q: 'Do I need a card to start?', a: 'No. The Free plan is free for as long as you use it. Upgrade only if you outgrow it.' },
-  { q: 'Is it hard to set up?', a: 'Sign up, name your workspace, and import your customer list from a spreadsheet. A short tour shows you around, so you can be working in it within minutes.' },
-  { q: 'What happens when I reach a limit?', a: 'Nothing is deleted. You just can’t add more of that thing until you upgrade or tidy up.' },
-  { q: 'Can I take my data with me?', a: 'Yes, any time. Export contacts and deals to a spreadsheet. If you leave, you can delete your workspace and your account yourself.' },
-  { q: 'Who can see my customers?', a: 'Only the people you invite to your workspace. Each business’s data is kept apart by the database, and the AI only reads your workspace when you ask it something.' },
-  { q: 'Can I run my own copy?', a: 'Yes. Regulars is open source, with a step-by-step guide for running it on your own Supabase and Cloudflare accounts.' },
+  { q: 'Is this a real CRM or a demo?', a: 'Both. Regulars is a complete CRM, and this site is a live demo of it. Use made-up customers here: the demo is for trying things out, and its data isn’t backed up. To use Regulars for your business, run your own copy.' },
+  { q: 'Does trying it cost anything?', a: 'No. Sign up and try every feature. Pro runs on test cards here, so nothing is ever charged.' },
+  { q: 'How do I run my own copy?', a: 'Follow the step-by-step guide on GitHub. You need a Supabase account and a Cloudflare account, and both have free plans. Email, AI and payments are optional extras.' },
+  { q: 'What happens when I reach a limit?', a: 'Nothing is deleted. You just can’t add more of that thing until you upgrade or tidy up. On your own copy, you set the limits.' },
+  { q: 'Can I take my data with me?', a: 'Yes, any time. Export contacts and deals to a spreadsheet, and delete your workspace and your account yourself.' },
+  { q: 'Who can see the data in a workspace?', a: 'Only the people invited to it. Each workspace is kept apart by the database itself, and the AI only reads your workspace when you ask it something.' },
 ]
 
 function ExternalLink({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) {
@@ -139,17 +139,17 @@ export default function Landing() {
                 Know your <span className="text-amber">regulars</span>.
               </h1>
               <p className="mt-6 max-w-lg text-lg leading-relaxed text-white/75">
-                The simple CRM for small businesses. Your customers, your deals and your follow-ups in one place, so nobody falls through the cracks.
+                A simple, open-source CRM for small businesses. Your customers, your deals and your follow-ups in one place. Try the live demo, or run your own copy.
               </p>
               <div className="mt-9 flex flex-wrap gap-3">
                 <Link to="/signup" className={`${BTN} bg-brand text-white hover:bg-brand-dark focus-visible:ring-brand/40`}>
-                  Try it free <ArrowRight size={18} aria-hidden="true" />
+                  Try the live demo <ArrowRight size={18} aria-hidden="true" />
                 </Link>
                 <button type="button" onClick={() => tour.current?.playWithSound()} className={`${BTN} border-2 border-white/20 text-white hover:border-white/50 focus-visible:ring-white/30`}>
                   <Play size={18} aria-hidden="true" /> See it in 1 minute
                 </button>
               </div>
-              <p className="mt-5 font-mono text-xs font-semibold text-white/60">FREE PLAN · NO CARD NEEDED · WORKS ON YOUR PHONE</p>
+              <p className="mt-5 font-mono text-xs font-semibold text-white/60">LIVE DEMO · OPEN SOURCE · WORKS ON YOUR PHONE</p>
             </div>
             <HeroVideo ref={tour} />
           </section>
@@ -205,16 +205,16 @@ export default function Landing() {
 
       <section id="pricing" aria-labelledby="pricing-h" className="scroll-mt-4 py-20 md:py-28">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <SectionTitle eyebrow="// Pricing" title="Start free. Pay when you grow." id="pricing-h">
-            Every feature is in both plans. Pro simply holds more.
+          <SectionTitle eyebrow="// Plans" title="Free and Pro, both in the demo" id="pricing-h">
+            Every feature is in both plans; Pro simply holds more. In the demo, Pro uses test cards, so nothing is ever charged. On your own copy, you set the prices and limits.
           </SectionTitle>
           <div className="mt-12 grid max-w-4xl gap-5 md:grid-cols-2">
-            <Plan name="Free" price="$0" per="forever" cta="Start free" items={planList('free')} />
-            <Plan name="Pro" price={`$${PRO_PRICE_PER_USER}`} per="per person, per month" cta="Start free, upgrade later" items={planList('pro')} featured />
+            <Plan name="Free" price="$0" per="in the demo" cta="Try Free" items={planList('free')} />
+            <Plan name="Pro" price={`$${PRO_PRICE_PER_USER}`} per="per person, per month, test card" cta="Try Pro with a test card" items={planList('pro')} featured />
           </div>
           {SANDBOX && (
             <p className="mt-6 max-w-4xl text-sm text-sub">
-              Until launch day, Pro runs in test mode: try the upgrade with a test card, and nothing is charged.
+              Payments here run in Paddle&rsquo;s test mode. Use a test card such as 4242 4242 4242 4242, and no real money moves.
             </p>
           )}
         </div>
@@ -237,10 +237,15 @@ export default function Landing() {
           </div>
           <div className="mt-12 flex flex-wrap items-center gap-4">
             <Link to="/signup" className={`${BTN} bg-brand text-white hover:bg-brand-dark focus-visible:ring-brand/40`}>
-              Create your free workspace <ArrowRight size={18} aria-hidden="true" />
+              Try the live demo <ArrowRight size={18} aria-hidden="true" />
             </Link>
-            <span className="text-sm text-sub">Takes a minute. No card.</span>
+            <ExternalLink href={`${LINKS.github}/blob/main/SELF-HOSTING.md`} className={`${BTN} border-2 border-line text-ink hover:border-brand focus-visible:ring-brand/30`}>
+              <Github /> Run your own copy
+            </ExternalLink>
           </div>
+          <p className="mt-4 max-w-2xl text-sm text-sub">
+            The demo is for trying things out, so please use made-up customers there. Its data isn&rsquo;t backed up and may be reset.
+          </p>
         </div>
       </section>
 

@@ -36,6 +36,13 @@ describe('Regulars landing page', () => {
 })
 
 describe('the product page', () => {
+  it('presents the site as a demo, and links to running your own copy', () => {
+    render(<MemoryRouter><Landing /></MemoryRouter>)
+    expect(screen.getByRole('link', { name: /Run your own copy/ })).toHaveAttribute('href', `${LINKS.github}/blob/main/SELF-HOSTING.md`)
+    expect(screen.getByText(/please use made-up customers/)).toBeInTheDocument()
+    expect(document.body.textContent).not.toMatch(/forever|Pay when you grow|No card/i)
+  })
+
   it('shows Free and Pro with their limits, and real screenshots with descriptions', () => {
     render(<MemoryRouter><Landing /></MemoryRouter>)
     expect(screen.getByRole('heading', { name: 'Free' })).toBeInTheDocument()
@@ -94,9 +101,9 @@ describe('the hero tour video', () => {
     expect(screen.queryByRole('button', { name: 'Play with sound' })).not.toBeInTheDocument()
   })
 
-  it('the hero leads with "Try it free"; "See it in 1 minute" plays the tour with sound', async () => {
+  it('the hero leads with "Try the live demo"; "See it in 1 minute" plays the tour with sound', async () => {
     const { container } = render(<MemoryRouter><Landing /></MemoryRouter>)
-    const free = screen.getAllByRole('link', { name: /Try it free/ })[0]
+    const free = screen.getAllByRole('link', { name: /Try the live demo/ })[0]
     expect(free).toHaveAttribute('href', '/signup')
     const see = screen.getByRole('button', { name: /See it in 1 minute/ })
     expect(free.compareDocumentPosition(see) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
@@ -108,13 +115,13 @@ describe('the hero tour video', () => {
     render(<MemoryRouter><Landing /></MemoryRouter>)
     const watch = screen.getByRole('link', { name: /Watch how it’s built/ })
     expect(watch).toHaveAttribute('href', LINKS.episode1)
-    const pricing = screen.getByRole('heading', { name: /Start free. Pay when you grow./ })
+    const pricing = screen.getByRole('heading', { name: /Free and Pro, both in the demo/ })
     expect(pricing.compareDocumentPosition(watch) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('only one "Try it free" button at the top of the page', () => {
+  it('only one "Try the live demo" button at the top of the page', () => {
     render(<MemoryRouter><Landing /></MemoryRouter>)
     const header = document.querySelector('header')!
-    expect(header.textContent).not.toMatch(/Try it free/)
+    expect(header.textContent).not.toMatch(/Try the live demo/)
   })
 })
