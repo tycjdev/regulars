@@ -101,14 +101,11 @@ describe('the hero tour video', () => {
     expect(screen.queryByRole('button', { name: 'Play with sound' })).not.toBeInTheDocument()
   })
 
-  it('the hero leads with "Try the live demo"; "See it in 1 minute" plays the tour with sound', async () => {
-    const { container } = render(<MemoryRouter><Landing /></MemoryRouter>)
-    const free = screen.getAllByRole('link', { name: /Try the live demo/ })[0]
-    expect(free).toHaveAttribute('href', '/signup')
-    const see = screen.getByRole('button', { name: /See it in 1 minute/ })
-    expect(free.compareDocumentPosition(see) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    await userEvent.click(see)
-    expect(container.querySelector('video')!.muted).toBe(false)
+  it('the hero has one button, "Try the live demo"; the tour video plays from its own button', () => {
+    render(<MemoryRouter><Landing /></MemoryRouter>)
+    expect(screen.getAllByRole('link', { name: /Try the live demo/ })[0]).toHaveAttribute('href', '/signup')
+    expect(screen.queryByRole('button', { name: /See it in 1 minute|1-minute tour/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Play with sound' })).toBeInTheDocument()
   })
 
   it('"Watch how it’s built" moves to the built-in-public section, below pricing', () => {

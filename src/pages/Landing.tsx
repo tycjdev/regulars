@@ -1,9 +1,9 @@
-import { Contact, BellRing, ShieldCheck, FileSpreadsheet, Users, Smartphone, Globe, Check, ArrowRight, ChevronDown, Play } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { Contact, BellRing, ShieldCheck, FileSpreadsheet, Users, Smartphone, Globe, Check, ArrowRight, ChevronDown } from 'lucide-react'
+import { useEffect } from 'react'
 import { Link } from 'react-router'
 import { Github, Youtube } from '../components/BrandIcons'
 import { Logo } from '../components/Logo'
-import { HeroVideo, type HeroVideoHandle } from '../components/HeroVideo'
+import { HeroVideo } from '../components/HeroVideo'
 import { MILESTONES, LINKS } from '../data/roadmap'
 import { PLAN_LIMITS } from '../data/pricing'
 import { PRO_PRICE_PER_USER, SANDBOX } from '../lib/paddle'
@@ -91,7 +91,6 @@ function Plan({ name, price, per, cta, items, featured = false }:
 const BTN = 'inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-[15px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-4'
 
 export default function Landing() {
-  const tour = useRef<HeroVideoHandle>(null)
   const done = MILESTONES.filter((m) => m.status === 'done').length
   const pct = Math.round((done / MILESTONES.length) * 100)
   // A link like crm.tycj.dev/#m10 opens that milestone's checklist and scrolls to it.
@@ -145,13 +144,10 @@ export default function Landing() {
                 <Link to="/signup" className={`${BTN} bg-brand text-white hover:bg-brand-dark focus-visible:ring-brand/40`}>
                   Try the live demo <ArrowRight size={18} aria-hidden="true" />
                 </Link>
-                <button type="button" onClick={() => tour.current?.playWithSound()} className={`${BTN} border-2 border-white/20 text-white hover:border-white/50 focus-visible:ring-white/30`}>
-                  <Play size={18} aria-hidden="true" /> See it in 1 minute
-                </button>
               </div>
               <p className="mt-5 font-mono text-xs font-semibold text-white/60">LIVE DEMO · OPEN SOURCE · WORKS ON YOUR PHONE</p>
             </div>
-            <HeroVideo ref={tour} />
+            <HeroVideo />
           </section>
         </main>
       </div>
