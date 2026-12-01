@@ -38,7 +38,9 @@ describe('Regulars landing page', () => {
 describe('the product page', () => {
   it('presents the site as a demo, and links to running your own copy', () => {
     render(<MemoryRouter><Landing /></MemoryRouter>)
-    expect(screen.getByRole('link', { name: /Run your own copy/ })).toHaveAttribute('href', `${LINKS.github}/blob/main/SELF-HOSTING.md`)
+    const own = screen.getAllByRole('link', { name: /Run your own copy/ })
+    expect(own).toHaveLength(2)   // the hero and the closing buttons
+    own.forEach((a) => expect(a).toHaveAttribute('href', `${LINKS.github}/blob/main/SELF-HOSTING.md`))
     expect(screen.getByText(/please use made-up customers/)).toBeInTheDocument()
     expect(document.body.textContent).not.toMatch(/forever|Pay when you grow|No card/i)
   })
@@ -101,9 +103,10 @@ describe('the hero tour video', () => {
     expect(screen.queryByRole('button', { name: 'Play with sound' })).not.toBeInTheDocument()
   })
 
-  it('the hero has one button, "Try the live demo"; the tour video plays from its own button', () => {
+  it('the hero offers "Try the live demo" and "Run your own copy"; the tour video plays from its own button', () => {
     render(<MemoryRouter><Landing /></MemoryRouter>)
     expect(screen.getAllByRole('link', { name: /Try the live demo/ })[0]).toHaveAttribute('href', '/signup')
+    expect(screen.getAllByRole('link', { name: /Run your own copy/ })[0]).toHaveAttribute('href', `${LINKS.github}/blob/main/SELF-HOSTING.md`)
     expect(screen.queryByRole('button', { name: /See it in 1 minute|1-minute tour/ })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Play with sound' })).toBeInTheDocument()
   })
@@ -116,14 +119,13 @@ describe('the hero tour video', () => {
     expect(pricing.compareDocumentPosition(watch) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('the header links to tycj.dev (the TYCJ logo), GitHub, YouTube (subscribe) and Ko-fi, each opening in a new tab', () => {
+  it('the header links to tycj.dev (the TYCJ logo), YouTube (subscribe), Ko-fi and Log in', () => {
     render(<MemoryRouter><Landing /></MemoryRouter>)
     const header = within(document.querySelector('header')!)
-    expect(header.getByRole('link', { name: 'Regulars on GitHub' })).toHaveAttribute('href', LINKS.github)
     expect(header.getByRole('link', { name: 'Subscribe to TYCJ on YouTube' })).toHaveAttribute('href', `${LINKS.youtube}?sub_confirmation=1`)
     expect(header.getByRole('link', { name: 'By TYCJ (tycj.dev)' })).toHaveAttribute('href', LINKS.site)
     expect(header.getByRole('link', { name: 'Buy me a coffee' })).toHaveAttribute('href', LINKS.kofi)
-    expect(header.queryByRole('link', { name: 'Log in' })).not.toBeInTheDocument()   // the hero's "Try the live demo" is the way in
+    expect(header.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login')
     header.getAllByRole('link').filter((a) => a.getAttribute('target') === '_blank').forEach((a) => expect(a).toHaveAttribute('rel', 'noopener noreferrer'))
   })
 

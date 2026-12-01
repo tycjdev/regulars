@@ -42,7 +42,7 @@ const FAQ = [
   { q: 'Who can see the data in a workspace?', a: 'Only the people invited to it. Each workspace is kept apart by the database itself, and the AI only reads your workspace when you ask it something.' },
 ]
 
-const ICON_LINK = 'inline-flex h-10 w-10 items-center justify-center rounded-lg text-white/70 hover:bg-white/5 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40'
+const ICON_LINK = 'h-10 w-10 items-center justify-center rounded-lg text-white/70 hover:bg-white/5 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40'
 
 function ExternalLink({ href, children, className, 'aria-label': label }: { href: string; children: React.ReactNode; className?: string; 'aria-label'?: string }) {
   return (
@@ -132,11 +132,11 @@ export default function Landing() {
               <a href="#pricing" className="hidden rounded-lg px-3 py-2 text-white/70 hover:text-white md:inline">Pricing</a>
               <a href="#faq" className="hidden rounded-lg px-3 py-2 text-white/70 hover:text-white md:inline">Questions</a>
               <span className="mx-1 hidden h-6 w-px bg-white/15 md:block" aria-hidden="true" />
-              <ExternalLink href={LINKS.github} className={ICON_LINK} aria-label="Regulars on GitHub"><Github size={20} /></ExternalLink>
-              <ExternalLink href={`${LINKS.youtube}?sub_confirmation=1`} className={`${ICON_LINK} hover:text-[#FF3B5C]`} aria-label="Subscribe to TYCJ on YouTube"><Youtube size={22} /></ExternalLink>
+              <ExternalLink href={`${LINKS.youtube}?sub_confirmation=1`} className={`${ICON_LINK} hidden hover:text-[#FF3B5C] sm:inline-flex`} aria-label="Subscribe to TYCJ on YouTube"><Youtube size={22} /></ExternalLink>
               <ExternalLink href={LINKS.kofi} className="ml-1 inline-flex items-center gap-2 rounded-xl bg-amber px-3.5 py-2 font-bold text-ink hover:bg-[#E5A42E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 sm:px-4" aria-label="Buy me a coffee">
                 <span aria-hidden="true">☕</span><span className="hidden sm:inline">Buy me a coffee</span>
               </ExternalLink>
+              <Link to="/login" className="whitespace-nowrap rounded-xl border-2 border-white/20 px-3.5 py-2 font-bold text-white hover:border-white/50 sm:px-4">Log in</Link>
             </div>
           </nav>
         </header>
@@ -155,6 +155,9 @@ export default function Landing() {
                 <Link to="/signup" className={`${BTN} bg-brand text-white hover:bg-brand-dark focus-visible:ring-brand/40`}>
                   Try the live demo <ArrowRight size={18} aria-hidden="true" />
                 </Link>
+                <ExternalLink href={`${LINKS.github}/blob/main/SELF-HOSTING.md`} className={`${BTN} border-2 border-white/20 text-white hover:border-white/50 focus-visible:ring-white/30`}>
+                  <Github size={18} /> Run your own copy
+                </ExternalLink>
               </div>
               <p className="mt-5 font-mono text-xs font-semibold text-white/60">LIVE DEMO · OPEN SOURCE · WORKS ON YOUR PHONE</p>
             </div>
