@@ -1,4 +1,4 @@
-import { VERSION } from '../../lib/version'
+import { COMMIT, VERSION } from '../../lib/version'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext, useParams } from 'react-router'
 import { Building2, ChevronsUpDown, Contact, CreditCard, Sparkles, HelpCircle, History, Home, ListChecks, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, Settings, SquareKanban, Users, X, type LucideIcon } from 'lucide-react'
@@ -165,7 +165,7 @@ function AccountMenu({ email, role, mini, settingsHref, onNavigate }:
           </button>
           <div className="my-1 border-t border-line" />
           <Link role="menuitem" to="/changelog" className={`${item} font-mono text-xs text-mute`} onClick={() => setOpen(false)}>
-            Regulars {VERSION} · What&rsquo;s new
+            Regulars {VERSION} ({COMMIT}) · What&rsquo;s new
           </Link>
         </div>
       )}

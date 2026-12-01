@@ -4,7 +4,7 @@
  */
 const TOKEN = import.meta.env.VITE_PADDLE_CLIENT_TOKEN as string | undefined
 const PRICE = import.meta.env.VITE_PADDLE_PRICE_ID as string | undefined
-const SANDBOX = (import.meta.env.VITE_PADDLE_ENV as string | undefined) !== 'production'
+export const SANDBOX = (import.meta.env.VITE_PADDLE_ENV as string | undefined) !== 'production'
 
 export const billingReady = Boolean(TOKEN && PRICE)
 

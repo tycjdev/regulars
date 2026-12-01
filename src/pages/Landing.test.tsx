@@ -35,6 +35,18 @@ describe('Regulars landing page', () => {
   })
 })
 
+describe('the product page', () => {
+  it('shows Free and Pro with their limits, and real screenshots with descriptions', () => {
+    render(<MemoryRouter><Landing /></MemoryRouter>)
+    expect(screen.getByRole('heading', { name: 'Free' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /^Pro/ })).toBeInTheDocument()
+    expect(screen.getByText('Up to 100 contacts')).toBeInTheDocument()
+    const shots = screen.getAllByRole('img').filter((i) => i.getAttribute('src')?.startsWith('/shots/'))
+    expect(shots).toHaveLength(4)
+    shots.forEach((i) => expect(i.getAttribute('alt')!.length).toBeGreaterThan(20))
+  })
+})
+
 describe('the master checklist', () => {
   it('shows every item of a milestone, with done and to-do marked for screen readers', () => {
     render(<MemoryRouter><Landing /></MemoryRouter>)
@@ -82,12 +94,22 @@ describe('the hero tour video', () => {
     expect(screen.queryByRole('button', { name: 'Play with sound' })).not.toBeInTheDocument()
   })
 
-  it('the hero offers "Watch how it’s built" (episode 1) first, then "Try it free"', () => {
+  it('the hero leads with "Try it free"; "See it in 1 minute" plays the tour with sound', async () => {
+    const { container } = render(<MemoryRouter><Landing /></MemoryRouter>)
+    const free = screen.getAllByRole('link', { name: /Try it free/ })[0]
+    expect(free).toHaveAttribute('href', '/signup')
+    const see = screen.getByRole('button', { name: /See it in 1 minute/ })
+    expect(free.compareDocumentPosition(see) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await userEvent.click(see)
+    expect(container.querySelector('video')!.muted).toBe(false)
+  })
+
+  it('"Watch how it’s built" moves to the built-in-public section, below pricing', () => {
     render(<MemoryRouter><Landing /></MemoryRouter>)
     const watch = screen.getByRole('link', { name: /Watch how it’s built/ })
     expect(watch).toHaveAttribute('href', LINKS.episode1)
-    const free = screen.getAllByRole('link', { name: /Try it free/ })[0]
-    expect(watch.compareDocumentPosition(free) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const pricing = screen.getByRole('heading', { name: /Start free. Pay when you grow./ })
+    expect(pricing.compareDocumentPosition(watch) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('only one "Try it free" button at the top of the page', () => {

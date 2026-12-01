@@ -1,18 +1,45 @@
-import { Contact, SquareKanban, BellRing, ShieldCheck, FileSpreadsheet, Sparkles, Globe, Check, ArrowRight, ChevronDown } from 'lucide-react'
-import { useEffect } from 'react'
+import { Contact, BellRing, ShieldCheck, FileSpreadsheet, Users, Smartphone, Globe, Check, ArrowRight, ChevronDown, Play } from 'lucide-react'
+import { useEffect, useRef } from 'react'
 import { Link } from 'react-router'
 import { Github, Youtube } from '../components/BrandIcons'
 import { Logo } from '../components/Logo'
-import { HeroVideo } from '../components/HeroVideo'
+import { HeroVideo, type HeroVideoHandle } from '../components/HeroVideo'
 import { MILESTONES, LINKS } from '../data/roadmap'
+import { PLAN_LIMITS } from '../data/pricing'
+import { PRO_PRICE_PER_USER, SANDBOX } from '../lib/paddle'
+
+/** The four things a business owner should see first, each with a real screenshot of the app. */
+const SHOWCASE = [
+  { eyebrow: '// Deals', title: 'See every sale in one place', img: '/shots/regulars-p5-board.webp',
+    alt: 'The deals board: columns for Lead, Contacted, Proposal, Won and Lost, with a total on each column',
+    text: 'Each deal is a card. Drag it along as it moves from first hello to paid, and the totals update as you go. Deals nobody has touched in two weeks get a gentle “quiet” flag, so nothing slips.' },
+  { eyebrow: '// Customers', title: 'Remember everything about everyone', img: '/shots/regulars-p4-summary.webp',
+    alt: 'A contact page with an AI summary of the customer and a timeline of calls, emails and notes',
+    text: 'Calls, emails, meetings and notes land on one timeline per customer. Before you pick up the phone, one click gives you a short summary, or a follow-up email ready to edit.' },
+  { eyebrow: '// Enquiries', title: 'New enquiries come straight in', img: '/shots/regulars-p5-leadform.webp',
+    alt: 'A simple “Contact Blue Road” enquiry form with name, email, phone and message',
+    text: 'Put a form on your website, or share a link if you don’t have one. Every enquiry becomes a contact and a new deal, and your team gets an email.' },
+  { eyebrow: '// This month', title: 'Know what’s coming in', img: '/shots/regulars-p5-forecast.webp',
+    alt: 'The dashboard: a forecast for the month, why deals were lost, and what each person won',
+    text: 'The dashboard shows what will likely close this month, why deals were lost, and who won what. Your tasks for today wait at the top.' },
+]
 
 const FEATURES = [
-  { icon: Contact, title: 'Contacts & companies', text: 'Every customer, the business they belong to, and everything you know about them.', when: 'M2' },
-  { icon: SquareKanban, title: 'Deals pipeline', text: 'Drag deals from lead to won, in your own currency. Your whole team sees changes live.', when: 'M3' },
-  { icon: BellRing, title: 'Tasks & reminders', text: 'Never forget a follow-up. Reminders land in your inbox.', when: 'M4' },
-  { icon: ShieldCheck, title: 'Your data, kept separate', text: 'Each company’s data is locked to that company by the database itself.', when: 'M1' },
-  { icon: FileSpreadsheet, title: 'Import & export', text: 'Bring your spreadsheet in, take your data out. It’s yours.', when: 'M5' },
-  { icon: Sparkles, title: 'AI helpers', text: 'Summarize a customer, draft a follow-up, or ask about your business in plain words.', when: 'M9' },
+  { icon: Contact, title: 'Contacts & companies', text: 'Every customer, the business they work for, and your own fields for anything else you track.' },
+  { icon: BellRing, title: 'A morning email', text: 'At 8 am you get the follow-ups due today. Nothing to remember, nothing to check.' },
+  { icon: Users, title: 'Your whole team', text: 'Invite people as members or admins. Everyone sees changes as they happen, and each change is logged.' },
+  { icon: FileSpreadsheet, title: 'Bring your spreadsheet', text: 'Import your customer list in a minute. Export everything back out whenever you like. It’s yours.' },
+  { icon: ShieldCheck, title: 'Private by design', text: 'Each business’s data is locked to that business by the database itself, not just by the screens.' },
+  { icon: Smartphone, title: 'Works on your phone', text: 'Tap to call, text or email a customer. Every page fits a phone, no app to install.' },
+]
+
+const FAQ = [
+  { q: 'Do I need a card to start?', a: 'No. The Free plan is free for as long as you use it. Upgrade only if you outgrow it.' },
+  { q: 'Is it hard to set up?', a: 'Sign up, name your workspace, and import your customer list from a spreadsheet. A short tour shows you around, so you can be working in it within minutes.' },
+  { q: 'What happens when I reach a limit?', a: 'Nothing is deleted. You just can’t add more of that thing until you upgrade or tidy up.' },
+  { q: 'Can I take my data with me?', a: 'Yes, any time. Export contacts and deals to a spreadsheet. If you leave, you can delete your workspace and your account yourself.' },
+  { q: 'Who can see my customers?', a: 'Only the people you invite to your workspace. Each business’s data is kept apart by the database, and the AI only reads your workspace when you ask it something.' },
+  { q: 'Can I run my own copy?', a: 'Yes. Regulars is open source, with a step-by-step guide for running it on your own Supabase and Cloudflare accounts.' },
 ]
 
 function ExternalLink({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) {
@@ -23,13 +50,40 @@ function ExternalLink({ href, children, className }: { href: string; children: R
   )
 }
 
-function SectionTitle({ eyebrow, title, children }: { eyebrow: string; title: string; children: React.ReactNode }) {
+function SectionTitle({ eyebrow, title, id, children }: { eyebrow: string; title: string; id?: string; children: React.ReactNode }) {
   return (
     <div className="max-w-2xl">
       <p className="eyebrow text-brand">{eyebrow}</p>
-      <h2 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">{title}</h2>
+      <h2 id={id} className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">{title}</h2>
       <span className="uline mt-4" />
       <p className="mt-5 text-[15px] leading-relaxed text-sub sm:text-base">{children}</p>
+    </div>
+  )
+}
+
+const n = (x: number) => x.toLocaleString('en-US')
+function planList(id: keyof typeof PLAN_LIMITS) {
+  const p = PLAN_LIMITS[id]
+  return [`Up to ${n(p.contacts)} contacts`, `${n(p.companies)} companies and ${n(p.deals)} deals`, `${p.fields} custom fields`,
+    `${p.ai} AI requests a day`, id === 'free' ? 'Every feature, for your whole team' : 'Everything in Free, with room to grow']
+}
+
+function Plan({ name, price, per, cta, items, featured = false }:
+  { name: string; price: string; per: string; cta: string; items: string[]; featured?: boolean }) {
+  return (
+    <div className={`card flex flex-col p-7 sm:p-8 ${featured ? 'border-brand ring-4 ring-brand/10' : ''}`}>
+      <h3 className="flex flex-wrap items-center gap-2 text-lg font-bold">{name}
+        {featured && <span className="rounded-lg bg-amber px-2 py-0.5 font-mono text-[11px] font-semibold text-ink">FOR GROWING TEAMS</span>}
+      </h3>
+      <p className="mt-4 flex items-baseline gap-2"><span className="text-4xl font-extrabold tracking-tight">{price}</span><span className="text-sm text-sub">{per}</span></p>
+      <ul className="mt-6 flex-1 space-y-3 text-[15px]">
+        {items.map((i) => (
+          <li key={i} className="flex items-start gap-3"><Check size={18} strokeWidth={3} aria-hidden="true" className="mt-0.5 shrink-0 text-won" />{i}</li>
+        ))}
+      </ul>
+      <Link to="/signup" className={`${BTN} mt-8 ${featured ? 'bg-brand text-white hover:bg-brand-dark focus-visible:ring-brand/40' : 'border-2 border-line text-ink hover:border-brand focus-visible:ring-brand/30'}`}>
+        {cta}
+      </Link>
     </div>
   )
 }
@@ -37,6 +91,7 @@ function SectionTitle({ eyebrow, title, children }: { eyebrow: string; title: st
 const BTN = 'inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-[15px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-4'
 
 export default function Landing() {
+  const tour = useRef<HeroVideoHandle>(null)
   const done = MILESTONES.filter((m) => m.status === 'done').length
   const pct = Math.round((done / MILESTONES.length) * 100)
   // A link like crm.tycj.dev/#m10 opens that milestone's checklist and scrolls to it.
@@ -69,8 +124,8 @@ export default function Landing() {
             </a>
             <div className="flex items-center gap-1 text-sm font-semibold sm:gap-2">
               <a href="#features" className="hidden rounded-lg px-3 py-2 text-white/70 hover:text-white md:inline">Features</a>
-              <a href="#roadmap" className="hidden rounded-lg px-3 py-2 text-white/70 hover:text-white md:inline">Roadmap</a>
-              <ExternalLink href={LINKS.github} className="hidden rounded-lg px-3 py-2 text-white/70 hover:text-white md:inline">GitHub</ExternalLink>
+              <a href="#pricing" className="hidden rounded-lg px-3 py-2 text-white/70 hover:text-white md:inline">Pricing</a>
+              <a href="#faq" className="hidden rounded-lg px-3 py-2 text-white/70 hover:text-white md:inline">Questions</a>
               <Link to="/login" className="rounded-xl border-2 border-white/20 px-4 py-2 font-bold text-white hover:border-white/50">Log in</Link>
             </div>
           </nav>
@@ -84,44 +139,62 @@ export default function Landing() {
                 Know your <span className="text-amber">regulars</span>.
               </h1>
               <p className="mt-6 max-w-lg text-lg leading-relaxed text-white/75">
-                A simple CRM for small businesses: your customers, your deals and your follow-ups in one place. No 200-page manual.
+                The simple CRM for small businesses. Your customers, your deals and your follow-ups in one place, so nobody falls through the cracks.
               </p>
               <div className="mt-9 flex flex-wrap gap-3">
-                <ExternalLink href={LINKS.episode1} className={`${BTN} border-2 border-white/20 text-white hover:border-white/50 focus-visible:ring-white/30`}>
-                  <Youtube size={18} /> Watch how it&rsquo;s built
-                </ExternalLink>
                 <Link to="/signup" className={`${BTN} bg-brand text-white hover:bg-brand-dark focus-visible:ring-brand/40`}>
                   Try it free <ArrowRight size={18} aria-hidden="true" />
                 </Link>
+                <button type="button" onClick={() => tour.current?.playWithSound()} className={`${BTN} border-2 border-white/20 text-white hover:border-white/50 focus-visible:ring-white/30`}>
+                  <Play size={18} aria-hidden="true" /> See it in 1 minute
+                </button>
               </div>
-              <div className="mt-10 max-w-sm">
-                <p className="font-mono text-xs font-semibold text-white/60">
-                  BUILT IN PUBLIC · <span className="text-white">{done} of {MILESTONES.length} milestones done</span>
-                </p>
-                <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
-                  <div className="h-full rounded-full bg-amber" style={{ width: `${pct}%` }} />
-                </div>
-              </div>
+              <p className="mt-5 font-mono text-xs font-semibold text-white/60">FREE PLAN · NO CARD NEEDED · WORKS ON YOUR PHONE</p>
             </div>
-            <HeroVideo />
+            <HeroVideo ref={tour} />
           </section>
         </main>
       </div>
 
-      <section id="features" className="py-20 md:py-28">
+      <section aria-labelledby="who-h" className="border-b-2 border-line bg-soft py-14">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <SectionTitle eyebrow="// What it will do" title="The useful part of a big CRM">
-            Everything a small team needs to keep track of customers, and nothing it doesn’t. Each feature ships in its own milestone.
+          <h2 id="who-h" className="max-w-3xl text-2xl font-extrabold tracking-tight sm:text-3xl">
+            Your customers live in a notebook, a spreadsheet and three chat apps. <span className="text-brand">Bring them home.</span>
+          </h2>
+          <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-sub sm:text-base">
+            Made for cafés, studios, shops, agencies and trades: small teams who sell to the same people again and again, and don&rsquo;t have time to learn a big CRM.
+          </p>
+        </div>
+      </section>
+
+      <section id="features" className="scroll-mt-4 py-20 md:py-28">
+        <div className="mx-auto max-w-6xl space-y-20 px-4 sm:px-6 md:space-y-28">
+          {SHOWCASE.map((f, i) => (
+            <div key={f.title} className="grid items-center gap-8 md:grid-cols-2 md:gap-14">
+              <div className={i % 2 ? 'md:order-2' : ''}>
+                <p className="eyebrow text-brand">{f.eyebrow}</p>
+                <h2 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">{f.title}</h2>
+                <span className="uline mt-4" />
+                <p className="mt-5 text-[15px] leading-relaxed text-sub sm:text-base">{f.text}</p>
+              </div>
+              <img src={f.img} alt={f.alt} width={1200} height={675} loading="lazy" decoding="async"
+                className="h-auto w-full rounded-2xl border-2 border-line bg-white shadow-[0_24px_60px_rgba(17,24,39,.12)]" />
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section aria-labelledby="more-h" className="border-y-2 border-line bg-soft py-20 md:py-28">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <SectionTitle eyebrow="// And the rest" title="Everything a small team needs" id="more-h">
+            And nothing it doesn&rsquo;t. No 200-page manual, no setup consultant.
           </SectionTitle>
           <ul className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map(({ icon: Icon, title, text, when }) => (
-              <li key={title} className="card p-7 transition-[transform,box-shadow] duration-200 hover:-translate-y-[3px] hover:shadow-card-hover motion-reduce:hover:translate-y-0">
-                <div className="flex items-start justify-between">
-                  <span className="inline-flex h-12 w-12 items-center justify-center rounded-[14px] bg-brand-tint text-brand">
-                    <Icon size={24} strokeWidth={2.25} aria-hidden="true" />
-                  </span>
-                  <span className="rounded-lg bg-soft px-2 py-1 font-mono text-[11px] font-semibold text-sub">{when}</span>
-                </div>
+            {FEATURES.map(({ icon: Icon, title, text }) => (
+              <li key={title} className="card p-7">
+                <span className="inline-flex h-12 w-12 items-center justify-center rounded-[14px] bg-brand-tint text-brand">
+                  <Icon size={24} strokeWidth={2.25} aria-hidden="true" />
+                </span>
                 <h3 className="mt-5 text-lg font-bold">{title}</h3>
                 <p className="mt-2 text-[15px] leading-relaxed text-sub">{text}</p>
               </li>
@@ -130,11 +203,87 @@ export default function Landing() {
         </div>
       </section>
 
-      <section id="roadmap" className="border-y-2 border-line bg-soft py-20 md:py-28">
+      <section id="pricing" aria-labelledby="pricing-h" className="scroll-mt-4 py-20 md:py-28">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <SectionTitle eyebrow="// Pricing" title="Start free. Pay when you grow." id="pricing-h">
+            Every feature is in both plans. Pro simply holds more.
+          </SectionTitle>
+          <div className="mt-12 grid max-w-4xl gap-5 md:grid-cols-2">
+            <Plan name="Free" price="$0" per="forever" cta="Start free" items={planList('free')} />
+            <Plan name="Pro" price={`$${PRO_PRICE_PER_USER}`} per="per person, per month" cta="Start free, upgrade later" items={planList('pro')} featured />
+          </div>
+          {SANDBOX && (
+            <p className="mt-6 max-w-4xl text-sm text-sub">
+              Until launch day, Pro runs in test mode: try the upgrade with a test card, and nothing is charged.
+            </p>
+          )}
+        </div>
+      </section>
+
+      <section id="faq" aria-labelledby="faq-h" className="scroll-mt-4 border-t-2 border-line bg-soft py-20 md:py-28">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <SectionTitle eyebrow="// Questions" title="Good questions" id="faq-h">
+            Something else? Email <a href={`mailto:${LINKS.email}`} className="font-semibold text-brand hover:underline">{LINKS.email}</a> and a real person answers.
+          </SectionTitle>
+          <div className="card mt-12 max-w-4xl divide-y-2 divide-line overflow-hidden">
+            {FAQ.map((f) => (
+              <details key={f.q} className="group px-6 py-5 open:bg-soft/50">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-bold [&::-webkit-details-marker]:hidden">
+                  {f.q}<ChevronDown size={18} aria-hidden="true" className="shrink-0 text-mute transition-transform group-open:rotate-180" />
+                </summary>
+                <p className="mt-3 text-[15px] leading-relaxed text-sub">{f.a}</p>
+              </details>
+            ))}
+          </div>
+          <div className="mt-12 flex flex-wrap items-center gap-4">
+            <Link to="/signup" className={`${BTN} bg-brand text-white hover:bg-brand-dark focus-visible:ring-brand/40`}>
+              Create your free workspace <ArrowRight size={18} aria-hidden="true" />
+            </Link>
+            <span className="text-sm text-sub">Takes a minute. No card.</span>
+          </div>
+        </div>
+      </section>
+
+      <section className="px-4 py-20 sm:px-6 md:py-28">
+        <div className="surface-grid mx-auto max-w-6xl overflow-hidden rounded-[28px] px-6 py-14 sm:px-12 md:py-16">
+          <p className="eyebrow text-amber">&gt;_ Built in public, with AI</p>
+          <h2 className="mt-4 max-w-2xl text-3xl font-extrabold tracking-tight sm:text-4xl">From an empty folder to a real product.</h2>
+          <p className="mt-5 max-w-2xl text-[15px] leading-relaxed text-white/75 sm:text-base">
+            Regulars is built one milestone at a time, with AI as the pair programmer. Every step is explained simply on the TYCJ channel, and all the code is open.
+          </p>
+          <div className="mt-9 flex flex-wrap gap-3">
+            <ExternalLink href={LINKS.episode1} className={`${BTN} bg-white text-ink hover:bg-white/90 focus-visible:ring-white/30`}>
+              <Youtube size={18} /> Watch how it&rsquo;s built
+            </ExternalLink>
+            <ExternalLink href={`${LINKS.youtube}?sub_confirmation=1`} className={`${BTN} bg-[#E11D48] text-white hover:bg-[#BE123C] focus-visible:ring-white/30`}>
+              <Youtube size={18} /> Subscribe on YouTube
+            </ExternalLink>
+            <ExternalLink href={LINKS.kofi} className={`${BTN} bg-amber text-ink hover:bg-[#E5A42E] focus-visible:ring-white/30`}>
+              <span aria-hidden="true">☕</span> Buy me a coffee
+            </ExternalLink>
+            <ExternalLink href={LINKS.site} className={`${BTN} border-2 border-white/20 text-white hover:border-white/50 focus-visible:ring-white/30`}>
+              <Globe size={18} aria-hidden="true" /> tycj.dev
+            </ExternalLink>
+            <ExternalLink href={LINKS.github} className={`${BTN} border-2 border-white/20 text-white hover:border-white/50 focus-visible:ring-white/30`}>
+              <Github /> GitHub
+            </ExternalLink>
+          </div>
+        </div>
+      </section>
+
+      <section id="roadmap" className="scroll-mt-4 border-y-2 border-line bg-soft py-20 md:py-28">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <SectionTitle eyebrow="// Roadmap" title="One milestone at a time">
             Each one ships, gets tested, and becomes an episode on the TYCJ channel. Open any milestone to see its checklist.
           </SectionTitle>
+          <div className="mt-8 max-w-sm">
+            <p className="font-mono text-xs font-semibold text-sub">
+              BUILT IN PUBLIC · <span className="text-ink">{done} of {MILESTONES.length} milestones done</span>
+            </p>
+            <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-line" aria-hidden="true">
+              <div className="h-full rounded-full bg-amber" style={{ width: `${pct}%` }} />
+            </div>
+          </div>
           <ol className="mt-12 grid items-start gap-3 md:grid-cols-2" aria-label="Milestones">
             {MILESTONES.map((m) => {
               const ticked = m.items.filter((i) => i.done).length
@@ -182,34 +331,12 @@ export default function Landing() {
         </div>
       </section>
 
-      <section className="px-4 py-20 sm:px-6 md:py-28">
-        <div className="surface-grid mx-auto max-w-6xl overflow-hidden rounded-[28px] px-6 py-14 sm:px-12 md:py-16">
-          <p className="eyebrow text-amber">&gt;_ Built in public, with AI</p>
-          <h2 className="mt-4 max-w-2xl text-3xl font-extrabold tracking-tight sm:text-4xl">From an empty folder to a real product.</h2>
-          <p className="mt-5 max-w-2xl text-[15px] leading-relaxed text-white/75 sm:text-base">
-            AI is the pair programmer. Every step is explained simply on the TYCJ channel, and all the code is open.
-          </p>
-          <div className="mt-9 flex flex-wrap gap-3">
-            <ExternalLink href={`${LINKS.youtube}?sub_confirmation=1`} className={`${BTN} bg-[#E11D48] text-white hover:bg-[#BE123C] focus-visible:ring-white/30`}>
-              <Youtube size={18} /> Subscribe on YouTube
-            </ExternalLink>
-            <ExternalLink href={LINKS.kofi} className={`${BTN} bg-amber text-ink hover:bg-[#E5A42E] focus-visible:ring-white/30`}>
-              <span aria-hidden="true">☕</span> Buy me a coffee
-            </ExternalLink>
-            <ExternalLink href={LINKS.site} className={`${BTN} border-2 border-white/20 text-white hover:border-white/50 focus-visible:ring-white/30`}>
-              <Globe size={18} aria-hidden="true" /> tycj.dev
-            </ExternalLink>
-            <ExternalLink href={LINKS.github} className={`${BTN} border-2 border-white/20 text-white hover:border-white/50 focus-visible:ring-white/30`}>
-              <Github /> GitHub
-            </ExternalLink>
-          </div>
-        </div>
-      </section>
-
       <footer className="border-t-2 border-line">
         <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-8 text-sm text-sub sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <span className="flex items-center gap-2.5"><Logo size={22} /><span className="font-semibold text-ink">Regulars</span><span className="font-mono text-xs text-mute">© 2026 TYCJ</span></span>
           <span className="flex flex-wrap items-center gap-x-5 gap-y-2 font-semibold">
+            <Link to="/changelog" className="hover:text-brand">Changelog</Link>
+            <a href="#roadmap" className="hover:text-brand">Roadmap</a>
             <ExternalLink href={LINKS.youtube} className="hover:text-brand">YouTube</ExternalLink>
             <ExternalLink href={LINKS.kofi} className="hover:text-brand">Ko-fi</ExternalLink>
             <ExternalLink href={LINKS.github} className="hover:text-brand">GitHub</ExternalLink>

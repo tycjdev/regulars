@@ -1,4 +1,4 @@
-import { VERSION } from '../../lib/version'
+import { COMMIT, VERSION } from '../../lib/version'
 import { useEffect } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { PlayCircle } from 'lucide-react'
@@ -93,7 +93,7 @@ export default function Help() {
       </div>
 
       <p className="mt-10 font-mono text-xs font-semibold text-mute">
-        Regulars {VERSION} · <Link to="/changelog" className="text-brand hover:underline">What&rsquo;s new</Link>
+        Regulars {VERSION} <span title="The build you're using">({COMMIT})</span> · <Link to="/changelog" className="text-brand hover:underline">What&rsquo;s new</Link>
       </p>
     </div>
   )
