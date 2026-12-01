@@ -1,4 +1,3 @@
-import { COMMIT, VERSION } from '../../lib/version'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext, useParams } from 'react-router'
 import { Building2, ChevronsUpDown, Contact, CreditCard, Sparkles, HelpCircle, History, Home, ListChecks, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search, Settings, SquareKanban, Users, X, type LucideIcon } from 'lucide-react'
@@ -111,8 +110,7 @@ function ProBadge() {
  * Your account, at the bottom of the sidebar. Log out lives inside this menu (two clicks), so it's hard to hit by
  * accident, without an "are you sure?" pop-up. Closes on Escape, on a click outside, or after choosing.
  */
-function AccountMenu({ email, role, mini, settingsHref, onNavigate }:
-  { email: string; role: Role; mini: boolean; settingsHref: string; onNavigate: () => void }) {
+function AccountMenu({ email, role, mini }: { email: string; role: Role; mini: boolean }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -157,16 +155,9 @@ function AccountMenu({ email, role, mini, settingsHref, onNavigate }:
             <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-amber-dark">{ROLE_LABEL[role]}</p>
           </div>
           <div className="my-1 border-t border-line" />
-          <Link role="menuitem" to={settingsHref} className={item} onClick={() => { setOpen(false); onNavigate() }}>
-            <Settings size={17} aria-hidden="true" className="text-mute" />Settings
-          </Link>
           <button role="menuitem" type="button" className={`${item} text-red-700 hover:bg-red-50 focus:bg-red-50`} onClick={() => void signOut()}>
             <LogOut size={17} aria-hidden="true" />Log out
           </button>
-          <div className="my-1 border-t border-line" />
-          <Link role="menuitem" to="/changelog" className={`${item} font-mono text-xs text-mute`} onClick={() => setOpen(false)}>
-            Regulars {VERSION} ({COMMIT}) · What&rsquo;s new
-          </Link>
         </div>
       )}
     </div>
@@ -273,7 +264,7 @@ function Shell({ base, pro, workspace, workspaces, myRole, email, onSwitch, chil
         </nav>
 
         <div className="border-t border-white/10 p-3">
-          <AccountMenu email={email} role={myRole} mini={mini} settingsHref={`${base}/settings`} onNavigate={() => setOpen(false)} />
+          <AccountMenu email={email} role={myRole} mini={mini} />
         </div>
       </aside>
 

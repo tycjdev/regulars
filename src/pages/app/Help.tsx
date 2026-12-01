@@ -93,7 +93,7 @@ export default function Help() {
       </div>
 
       <p className="mt-10 font-mono text-xs font-semibold text-mute">
-        Regulars {VERSION} <span title="The build you're using">({COMMIT})</span> · <Link to="/changelog" className="text-brand hover:underline">What&rsquo;s new</Link>
+        Regulars {VERSION} <span title="The build you're using">({COMMIT})</span> · <Link to="/changelog" target="_blank" rel="noopener noreferrer" className="text-brand hover:underline">What&rsquo;s new</Link>
       </p>
     </div>
   )
