@@ -48,10 +48,10 @@ You need `gpg`, `tar` and `psql` (PostgreSQL 15 or newer). Git Bash on Windows, 
 
 1. Create a new Supabase project. Turn on `pg_cron` and `pg_net`.
 2. Download the backup you want from the bucket.
-3. Run the script with the new project's session pooler string. It asks for the passphrase, then asks you to confirm.
+3. Run the script with the backup file. It asks for the new project's session pooler string and the passphrase without showing them, then asks you to confirm.
 
    ```bash
-   scripts/restore.sh regulars-2026-12-01-1930.tar.gz.gpg "postgresql://postgres.<new-ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres"
+   scripts/restore.sh regulars-2026-12-01-1930.tar.gz.gpg
    ```
 
    Everything goes in as one transaction, so it either all lands or none of it does. At the end, the script prints the number of workspaces, contacts, deals and people.
@@ -72,4 +72,4 @@ Write the date below each time.
 
 | Drill | Backup used | Result |
 | --- | --- | --- |
-| — | — | Not done yet |
+| Dec 1, 2026 | crm.tycj.dev demo, taken Dec 1 10:22 UTC | **Passed** on the third try, into a throwaway project: all 8 counts matched (1 workspace, 119 contacts, 36 companies, 70 deals, 51 tasks, 261 activities, 130 log entries, 1 person), in 4 min 40 s. Try 1: mistyped password. Try 2: an empty Supabase storage table refused the load and everything rolled back; the restore script now skips empty tables. |
