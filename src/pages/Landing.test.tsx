@@ -116,12 +116,14 @@ describe('the hero tour video', () => {
     expect(pricing.compareDocumentPosition(watch) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('the header links to GitHub, the YouTube channel (subscribe) and tycj.dev, each opening in a new tab', () => {
+  it('the header links to tycj.dev (the TYCJ logo), GitHub, YouTube (subscribe) and Ko-fi, each opening in a new tab', () => {
     render(<MemoryRouter><Landing /></MemoryRouter>)
     const header = within(document.querySelector('header')!)
     expect(header.getByRole('link', { name: 'Regulars on GitHub' })).toHaveAttribute('href', LINKS.github)
     expect(header.getByRole('link', { name: 'Subscribe to TYCJ on YouTube' })).toHaveAttribute('href', `${LINKS.youtube}?sub_confirmation=1`)
-    expect(header.getByRole('link', { name: 'tycj.dev' })).toHaveAttribute('href', LINKS.site)
+    expect(header.getByRole('link', { name: 'By TYCJ (tycj.dev)' })).toHaveAttribute('href', LINKS.site)
+    expect(header.getByRole('link', { name: 'Buy me a coffee' })).toHaveAttribute('href', LINKS.kofi)
+    expect(header.queryByRole('link', { name: 'Log in' })).not.toBeInTheDocument()   // the hero's "Try the live demo" is the way in
     header.getAllByRole('link').filter((a) => a.getAttribute('target') === '_blank').forEach((a) => expect(a).toHaveAttribute('rel', 'noopener noreferrer'))
   })
 

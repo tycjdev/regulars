@@ -118,11 +118,15 @@ export default function Landing() {
       <div className="surface-grid">
         <header>
           <nav className="mx-auto flex max-w-6xl items-center justify-between px-4 py-5 sm:px-6" aria-label="Main">
-            <a href="/" className="flex items-center gap-2.5 font-bold" aria-label="Regulars home">
-              <Logo size={34} />
-              <span className="text-lg">Regulars</span>
-              <span className="hidden font-mono text-[11px] font-semibold text-white/45 sm:inline">BY TYCJ</span>
-            </a>
+            <div className="flex items-center gap-2.5">
+              <a href="/" className="flex items-center gap-2.5 font-bold" aria-label="Regulars home">
+                <Logo size={34} />
+                <span className="text-lg">Regulars</span>
+              </a>
+              <ExternalLink href={LINKS.site} className="inline-flex items-center gap-2 rounded-lg px-1.5 py-1 font-mono text-[11px] font-semibold text-white/45 hover:text-white/80" aria-label="By TYCJ (tycj.dev)">
+                <span className="hidden sm:inline">BY</span><img src="/brand/tycj-logo.svg" alt="" width={28} height={28} className="rounded-[7px] ring-1 ring-white/20" />
+              </ExternalLink>
+            </div>
             <div className="flex items-center gap-1 text-sm font-semibold sm:gap-2">
               <a href="#features" className="hidden rounded-lg px-3 py-2 text-white/70 hover:text-white md:inline">Features</a>
               <a href="#pricing" className="hidden rounded-lg px-3 py-2 text-white/70 hover:text-white md:inline">Pricing</a>
@@ -130,10 +134,9 @@ export default function Landing() {
               <span className="mx-1 hidden h-6 w-px bg-white/15 md:block" aria-hidden="true" />
               <ExternalLink href={LINKS.github} className={ICON_LINK} aria-label="Regulars on GitHub"><Github size={20} /></ExternalLink>
               <ExternalLink href={`${LINKS.youtube}?sub_confirmation=1`} className={`${ICON_LINK} hover:text-[#FF3B5C]`} aria-label="Subscribe to TYCJ on YouTube"><Youtube size={22} /></ExternalLink>
-              <ExternalLink href={LINKS.site} className={ICON_LINK} aria-label="tycj.dev">
-                <img src="/brand/tycj-icon.svg" alt="" width={26} height={26} className="rounded-[7px] ring-1 ring-white/25" />
+              <ExternalLink href={LINKS.kofi} className="ml-1 inline-flex items-center gap-2 rounded-xl bg-amber px-3.5 py-2 font-bold text-ink hover:bg-[#E5A42E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 sm:px-4" aria-label="Buy me a coffee">
+                <span aria-hidden="true">☕</span><span className="hidden sm:inline">Buy me a coffee</span>
               </ExternalLink>
-              <Link to="/login" className="ml-1 rounded-xl border-2 border-white/20 px-4 py-2 font-bold text-white hover:border-white/50">Log in</Link>
             </div>
           </nav>
         </header>
