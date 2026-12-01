@@ -1,5 +1,5 @@
-import { Contact, BellRing, ShieldCheck, FileSpreadsheet, Users, Smartphone, Globe, Check, ArrowRight, ChevronDown } from 'lucide-react'
-import { useEffect } from 'react'
+import { Contact, BellRing, ShieldCheck, FileSpreadsheet, Users, Smartphone, Check, ArrowRight, ChevronDown, X } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { Github, Youtube } from '../components/BrandIcons'
 import { Logo } from '../components/Logo'
@@ -90,9 +90,45 @@ function Plan({ name, price, per, cta, items, featured = false }:
 
 const BTN = 'inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-[15px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-4'
 
+type Shot = (typeof SHOWCASE)[number]
+
+/** A product screenshot that opens nearly full screen. Escape, the close button, or a click outside dismisses it. */
+function ShotLightbox({ shot, onClose }: { shot: Shot; onClose: () => void }) {
+  const closeBtn = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    const previous = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    closeBtn.current?.focus()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+      else if (e.key === 'Tab') { e.preventDefault(); closeBtn.current?.focus() }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => { document.body.style.overflow = previous; document.removeEventListener('keydown', onKey) }
+  }, [onClose])
+  return (
+    <div className="fixed inset-0 z-[60] overflow-auto bg-ink/80" onMouseDown={onClose}>
+      <div className="flex min-h-full w-max min-w-full items-center justify-center px-3 pb-8 pt-16 sm:w-auto sm:p-8">
+        <div role="dialog" aria-modal="true" aria-labelledby="shot-caption" onMouseDown={(e) => e.stopPropagation()}>
+          <img src={shot.img} alt={shot.alt} width={1200} height={675}
+            className="h-auto w-[1200px] max-w-none rounded-2xl border-2 border-white/15 bg-white sm:max-h-[85vh] sm:w-auto sm:max-w-[min(1200px,92vw)]" />
+          <p id="shot-caption" className="mt-3 text-center text-sm font-semibold text-white">{shot.title}</p>
+          <button ref={closeBtn} type="button" onClick={onClose} aria-label="Close"
+            className="fixed right-3 top-3 inline-flex h-10 w-10 items-center justify-center rounded-xl bg-white text-ink shadow-lg hover:bg-soft focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/70">
+            <X size={18} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function Landing() {
   const done = MILESTONES.filter((m) => m.status === 'done').length
   const pct = Math.round((done / MILESTONES.length) * 100)
+  const [shot, setShot] = useState<Shot | null>(null)
+  const shotButton = useRef<HTMLButtonElement | null>(null)
+  const closeShot = useCallback(() => { setShot(null); shotButton.current?.focus() }, [])
   // A link like crm.tycj.dev/#m10 opens that milestone's checklist and scrolls to it.
   useEffect(() => {
     const id = window.location.hash.slice(1)
@@ -116,26 +152,17 @@ export default function Landing() {
       <div className="surface-grid">
         <header>
           <nav className="mx-auto flex max-w-6xl items-center justify-between px-4 py-5 sm:px-6" aria-label="Main">
-            <div className="flex items-center gap-2.5">
-              <a href="/" className="flex items-center gap-2.5 font-bold" aria-label="Regulars home">
-                <Logo size={34} />
-                <span className="text-lg">Regulars</span>
-              </a>
-              <ExternalLink href={LINKS.site} className="inline-flex items-center gap-2 rounded-lg px-1.5 py-1 font-mono text-[11px] font-semibold text-white/45 hover:text-white/80" aria-label="By TYCJ (tycj.dev)">
-                <span className="hidden sm:inline">BY</span><img src="/brand/tycj-logo.svg" alt="" width={28} height={28} className="rounded-[7px] ring-1 ring-white/20" />
-              </ExternalLink>
-            </div>
+            <a href="/" className="flex items-center gap-2.5 font-bold" aria-label="Regulars home">
+              <Logo size={34} />
+              <span className="text-lg">Regulars</span>
+            </a>
             <div className="flex items-center gap-1 text-sm font-semibold sm:gap-2">
               <a href="#features" className="hidden rounded-lg px-3 py-2 text-white/70 hover:text-white md:inline">Features</a>
               <a href="#pricing" className="hidden rounded-lg px-3 py-2 text-white/70 hover:text-white md:inline">Pricing</a>
               <a href="#faq" className="hidden rounded-lg px-3 py-2 text-white/70 hover:text-white md:inline">Questions</a>
               <span className="mx-1 hidden h-6 w-px bg-white/15 md:block" aria-hidden="true" />
-              <ExternalLink href={LINKS.kofi} className="ml-1 inline-flex items-center gap-2 rounded-xl bg-amber px-3.5 py-2 font-bold text-ink hover:bg-[#E5A42E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 sm:px-4" aria-label="Buy me a coffee">
-                <span aria-hidden="true">☕</span><span className="hidden sm:inline">Buy me a coffee</span>
-              </ExternalLink>
-              <ExternalLink href={`${LINKS.youtube}?sub_confirmation=1`} className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-[#FF0000] px-3.5 py-2 font-bold text-white hover:bg-[#CC0000] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 sm:px-4" aria-label="Subscribe to TYCJ on YouTube">
-                <Youtube size={18} /><span className="hidden sm:inline">YouTube</span>
-              </ExternalLink>
+              <Link to="/changelog" target="_blank" rel="noopener noreferrer" className="whitespace-nowrap rounded-xl px-3 py-2 font-bold text-white/80 hover:text-white sm:px-4">Changelog</Link>
+              <Link to="/login" className="whitespace-nowrap rounded-xl border-2 border-white/20 px-3.5 py-2 font-bold text-white hover:border-white/50 sm:px-4">Log in</Link>
             </div>
           </nav>
         </header>
@@ -186,12 +213,16 @@ export default function Landing() {
                 <span className="uline mt-4" />
                 <p className="mt-5 text-[15px] leading-relaxed text-sub sm:text-base">{f.text}</p>
               </div>
-              <img src={f.img} alt={f.alt} width={1200} height={675} loading="lazy" decoding="async"
-                className="h-auto w-full rounded-2xl border-2 border-line bg-white shadow-[0_24px_60px_rgba(17,24,39,.12)]" />
+              <button type="button" aria-label={`Enlarge: ${f.alt}`} onClick={(e) => { shotButton.current = e.currentTarget; setShot(f) }}
+                className="cursor-zoom-in rounded-2xl text-left focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/40">
+                <img src={f.img} alt={f.alt} width={1200} height={675} loading="lazy" decoding="async"
+                  className="h-auto w-full rounded-2xl border-2 border-line bg-white shadow-[0_24px_60px_rgba(17,24,39,.12)]" />
+              </button>
             </div>
           ))}
         </div>
       </section>
+      {shot && <ShotLightbox shot={shot} onClose={closeShot} />}
 
       <section aria-labelledby="more-h" className="border-y-2 border-line bg-soft py-20 md:py-28">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
@@ -269,16 +300,16 @@ export default function Landing() {
             <ExternalLink href={LINKS.episode1} className={`${BTN} bg-white text-ink hover:bg-white/90 focus-visible:ring-white/30`}>
               <Youtube size={18} /> Watch how it&rsquo;s built
             </ExternalLink>
-            <ExternalLink href={`${LINKS.youtube}?sub_confirmation=1`} className={`${BTN} bg-[#E11D48] text-white hover:bg-[#BE123C] focus-visible:ring-white/30`}>
-              <Youtube size={18} /> Subscribe on YouTube
+            <ExternalLink href={`${LINKS.youtube}?sub_confirmation=1`} className={`${BTN} bg-[#FF0000] text-white hover:bg-[#CC0000] focus-visible:ring-white/30`} aria-label="Subscribe to TYCJ on YouTube">
+              <Youtube size={18} /> Subscribe
             </ExternalLink>
             <ExternalLink href={LINKS.kofi} className={`${BTN} bg-amber text-ink hover:bg-[#E5A42E] focus-visible:ring-white/30`}>
               <span aria-hidden="true">☕</span> Buy me a coffee
             </ExternalLink>
-            <ExternalLink href={LINKS.site} className={`${BTN} border-2 border-white/20 text-white hover:border-white/50 focus-visible:ring-white/30`}>
-              <Globe size={18} aria-hidden="true" /> tycj.dev
+            <ExternalLink href={LINKS.site} className="inline-flex h-[calc(1lh+1.5rem+4px)] w-[calc(1lh+1.5rem+4px)] shrink-0 items-center justify-center rounded-xl border-2 border-white/20 p-1 text-[15px] hover:border-white/50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/30" aria-label="TYCJ (tycj.dev)">
+              <img src="/brand/tycj-logo.svg" alt="" className="h-full w-full" />
             </ExternalLink>
-            <ExternalLink href={LINKS.github} className={`${BTN} border-2 border-white/20 text-white hover:border-white/50 focus-visible:ring-white/30`}>
+            <ExternalLink href="https://github.com/tycjdev/" className={`${BTN} border-2 border-white/20 text-white hover:border-white/50 focus-visible:ring-white/30`}>
               <Github /> GitHub
             </ExternalLink>
           </div>

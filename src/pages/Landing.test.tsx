@@ -54,6 +54,20 @@ describe('the product page', () => {
     expect(shots).toHaveLength(4)
     shots.forEach((i) => expect(i.getAttribute('alt')!.length).toBeGreaterThan(20))
   })
+
+  it('enlarges a product screenshot, and Escape or the close button puts it away', async () => {
+    render(<MemoryRouter><Landing /></MemoryRouter>)
+    const thumb = screen.getAllByRole('img').find((i) => i.getAttribute('src')?.startsWith('/shots/'))!
+    await userEvent.click(screen.getByRole('button', { name: `Enlarge: ${thumb.getAttribute('alt')}` }))
+    const dialog = screen.getByRole('dialog')
+    expect(within(dialog).getByRole('img')).toHaveAttribute('src', thumb.getAttribute('src'))
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: `Enlarge: ${thumb.getAttribute('alt')}` }))
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
 })
 
 describe('the master checklist', () => {
@@ -119,18 +133,31 @@ describe('the hero tour video', () => {
     expect(pricing.compareDocumentPosition(watch) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('the header links to tycj.dev (the TYCJ logo), YouTube (subscribe) and Ko-fi', () => {
+  it('the header links to Changelog and Log in', () => {
     render(<MemoryRouter><Landing /></MemoryRouter>)
     const header = within(document.querySelector('header')!)
-    const youtube = header.getByRole('link', { name: 'Subscribe to TYCJ on YouTube' })
-    expect(youtube).toHaveAttribute('href', `${LINKS.youtube}?sub_confirmation=1`)
-    expect(youtube).toHaveTextContent('YouTube')
-    expect(youtube.querySelector('span')).toHaveClass('hidden', 'sm:inline')
-    expect(youtube.className).toContain('bg-[#FF0000]')
-    expect(header.getByRole('link', { name: 'By TYCJ (tycj.dev)' })).toHaveAttribute('href', LINKS.site)
-    expect(header.getByRole('link', { name: 'Buy me a coffee' })).toHaveAttribute('href', LINKS.kofi)
-    expect(header.queryByRole('link', { name: 'Log in' })).not.toBeInTheDocument()
-    header.getAllByRole('link').filter((a) => a.getAttribute('target') === '_blank').forEach((a) => expect(a).toHaveAttribute('rel', 'noopener noreferrer'))
+    const changelog = header.getByRole('link', { name: 'Changelog' })
+    expect(changelog).toHaveAttribute('href', '/changelog')
+    expect(changelog).toHaveAttribute('target', '_blank')
+    expect(changelog).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(header.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login')
+    expect(header.queryByRole('link', { name: 'By TYCJ (tycj.dev)' })).not.toBeInTheDocument()
+    expect(header.queryByRole('link', { name: 'Buy me a coffee' })).not.toBeInTheDocument()
+    expect(header.queryByRole('link', { name: 'Subscribe to TYCJ on YouTube' })).not.toBeInTheDocument()
+  })
+
+  it('the built-in-public section asks to subscribe, and links the TYCJ logo and GitHub profile', () => {
+    render(<MemoryRouter><Landing /></MemoryRouter>)
+    const section = within(screen.getByRole('heading', { name: /From an empty folder/ }).closest('section')!)
+    const subscribe = section.getByRole('link', { name: 'Subscribe to TYCJ on YouTube' })
+    expect(subscribe).toHaveAttribute('href', `${LINKS.youtube}?sub_confirmation=1`)
+    expect(subscribe).toHaveTextContent('Subscribe')
+    expect(subscribe.className).toContain('bg-[#FF0000]')
+    const tycj = section.getByRole('link', { name: 'TYCJ (tycj.dev)' })
+    expect(tycj).toHaveAttribute('href', LINKS.site)
+    expect(tycj.className).toContain('border-2')
+    expect(tycj.className).toContain('h-[calc(1lh+1.5rem+4px)]')
+    expect(section.getByRole('link', { name: 'GitHub' })).toHaveAttribute('href', 'https://github.com/tycjdev/')
   })
 
   it('only one "Try the live demo" button at the top of the page', () => {
