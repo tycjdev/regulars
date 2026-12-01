@@ -10,6 +10,10 @@ export interface HeroVideoHandle {
  * The 1-minute product tour in the hero. It plays muted on a loop like a moving picture of the app; anyone can play it
  * with sound and captions. People who ask for reduced motion get the poster and a play button instead of autoplay.
  */
+/** The silent loop shows only the app (the deals board onward), skipping the intro and the outro card. Seconds. */
+export const LOOP_START = 25.6
+export const LOOP_END = 53.4
+
 export const HeroVideo = forwardRef<HeroVideoHandle>(function HeroVideo(_, ref) {
   const video = useRef<HTMLVideoElement>(null)
   const [withSound, setWithSound] = useState(false)
@@ -20,6 +24,7 @@ export const HeroVideo = forwardRef<HeroVideoHandle>(function HeroVideo(_, ref) 
     const v = video.current
     if (!v) return
     if (reduce) { setStill(true); return }
+    try { v.currentTime = LOOP_START } catch { /* not loaded yet: onLoadedMetadata moves it */ }
     v.play()?.catch(() => setStill(true))   // a browser that blocks autoplay shows the play button
   }, [])
 
@@ -40,7 +45,9 @@ export const HeroVideo = forwardRef<HeroVideoHandle>(function HeroVideo(_, ref) 
     <figure className="relative">
       <div className="overflow-hidden rounded-2xl border-2 border-white/10 bg-ink shadow-[0_40px_80px_rgba(0,0,0,.45)]">
         <video ref={video} className="block aspect-video w-full" poster="/tour/regulars-tour-poster.jpg"
-          muted loop playsInline preload="metadata" aria-label="Regulars in one minute: a product tour" onEnded={() => setWithSound(false)}>
+          muted loop playsInline preload="metadata" aria-label="Regulars in one minute: a product tour" onEnded={() => setWithSound(false)}
+          onLoadedMetadata={(e) => { if (!withSound && e.currentTarget.currentTime < LOOP_START) e.currentTarget.currentTime = LOOP_START }}
+          onTimeUpdate={(e) => { const v = e.currentTarget; if (!withSound && (v.currentTime >= LOOP_END || v.currentTime < LOOP_START - 1)) v.currentTime = LOOP_START }}>
           <source src="/tour/regulars-tour.mp4" type="video/mp4" />
           <track kind="captions" src="/tour/regulars-tour.vtt" srcLang="en" label="English" default={withSound} />
         </video>

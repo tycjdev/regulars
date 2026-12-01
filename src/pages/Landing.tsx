@@ -10,18 +10,18 @@ import { PRO_PRICE_PER_USER, SANDBOX } from '../lib/paddle'
 
 /** The four things a business owner should see first, each with a real screenshot of the app. */
 const SHOWCASE = [
-  { eyebrow: '// Deals', title: 'See every sale in one place', img: '/shots/regulars-p5-board.webp',
-    alt: 'The deals board: columns for Lead, Contacted, Proposal, Won and Lost, with a total on each column',
+  { eyebrow: '// Deals', title: 'See every sale in one place', img: '/shots/regulars-board.webp', w: 895, h: 500,
+    alt: 'The deals board: open and won totals at the top, then columns of deal cards with a total on each column',
     text: 'Each deal is a card. Drag it along as it moves from first hello to paid, and the totals update as you go. Deals nobody has touched in two weeks get a gentle “quiet” flag, so nothing slips.' },
-  { eyebrow: '// Customers', title: 'Remember everything about everyone', img: '/shots/regulars-p4-summary.webp',
-    alt: 'A contact page with an AI summary of the customer and a timeline of calls, emails and notes',
+  { eyebrow: '// Customers', title: 'Remember everything about everyone', img: '/shots/regulars-summary.webp', w: 825, h: 590,
+    alt: 'A customer’s page with a short AI summary of their deals and tasks, next to their timeline',
     text: 'Calls, emails, meetings and notes land on one timeline per customer. Before you pick up the phone, one click gives you a short summary, or a follow-up email ready to edit.' },
-  { eyebrow: '// Enquiries', title: 'New enquiries come straight in', img: '/shots/regulars-p5-leadform.webp',
+  { eyebrow: '// Enquiries', title: 'New enquiries come straight in', img: '/shots/regulars-form.webp', w: 900, h: 715,
     alt: 'A simple “Contact Blue Road” enquiry form with name, email, phone and message',
-    text: 'Put a form on your website, or share a link if you don’t have one. Every enquiry becomes a contact and a new deal, and your team gets an email.' },
-  { eyebrow: '// This month', title: 'Know what’s coming in', img: '/shots/regulars-p5-forecast.webp',
-    alt: 'The dashboard: a forecast for the month, why deals were lost, and what each person won',
-    text: 'The dashboard shows what will likely close this month, why deals were lost, and who won what. Your tasks for today wait at the top.' },
+    text: 'Put a form on your website, or share a link if you don’t have one. Every enquiry becomes a contact, with the message on their timeline and a task to reply that day.' },
+  { eyebrow: '// This month', title: 'Know what’s coming in', img: '/shots/regulars-forecast.webp', w: 515, h: 345,
+    alt: 'The forecast card: what will likely close this month, and how many open deals have gone quiet',
+    text: 'The dashboard shows what will likely close this month, weighted by how far each deal has got, and flags the deals that have gone quiet. Why deals were lost and who won what sit right next to it.' },
 ]
 
 const FEATURES = [
@@ -68,22 +68,21 @@ function planList(id: keyof typeof PLAN_LIMITS) {
     `${p.ai} AI requests a day`, id === 'free' ? 'Every feature, for your whole team' : 'Everything in Free, with room to grow']
 }
 
-function Plan({ name, price, per, cta, items, featured = false }:
-  { name: string; price: string; per: string; cta: string; items: string[]; featured?: boolean }) {
+/** One plan as a compact column: name and price on one line, the limits as a short list. */
+function Plan({ name, price, per, items, featured = false }:
+  { name: string; price: string; per: string; items: string[]; featured?: boolean }) {
   return (
-    <div className={`card flex flex-col p-7 sm:p-8 ${featured ? 'border-brand ring-4 ring-brand/10' : ''}`}>
-      <h3 className="flex flex-wrap items-center gap-2 text-lg font-bold">{name}
-        {featured && <span className="rounded-lg bg-amber px-2 py-0.5 font-mono text-[11px] font-semibold text-ink">FOR GROWING TEAMS</span>}
-      </h3>
-      <p className="mt-4 flex items-baseline gap-2"><span className="text-4xl font-extrabold tracking-tight">{price}</span><span className="text-sm text-sub">{per}</span></p>
-      <ul className="mt-6 flex-1 space-y-3 text-[15px]">
+    <div className={`rounded-2xl border-2 bg-white p-6 ${featured ? 'border-brand' : 'border-line'}`}>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h3 className="text-lg font-bold">{name}</h3>
+        <span className="text-2xl font-extrabold tracking-tight">{price}</span>
+        <span className="text-sm text-sub">{per}</span>
+      </div>
+      <ul className="mt-4 space-y-2 text-[15px]">
         {items.map((i) => (
-          <li key={i} className="flex items-start gap-3"><Check size={18} strokeWidth={3} aria-hidden="true" className="mt-0.5 shrink-0 text-won" />{i}</li>
+          <li key={i} className="flex items-start gap-2.5"><Check size={17} strokeWidth={3} aria-hidden="true" className="mt-0.5 shrink-0 text-won" />{i}</li>
         ))}
       </ul>
-      <Link to="/signup" className={`${BTN} mt-8 ${featured ? 'bg-brand text-white hover:bg-brand-dark focus-visible:ring-brand/40' : 'border-2 border-line text-ink hover:border-brand focus-visible:ring-brand/30'}`}>
-        {cta}
-      </Link>
     </div>
   )
 }
@@ -110,7 +109,7 @@ function ShotLightbox({ shot, onClose }: { shot: Shot; onClose: () => void }) {
     <div className="fixed inset-0 z-[60] overflow-auto bg-ink/80" onMouseDown={onClose}>
       <div className="flex min-h-full w-max min-w-full items-center justify-center px-3 pb-8 pt-16 sm:w-auto sm:p-8">
         <div role="dialog" aria-modal="true" aria-labelledby="shot-caption" onMouseDown={(e) => e.stopPropagation()}>
-          <img src={shot.img} alt={shot.alt} width={1200} height={675}
+          <img src={shot.img} alt={shot.alt} width={shot.w} height={shot.h}
             className="h-auto w-[1200px] max-w-none rounded-2xl border-2 border-white/15 bg-white sm:max-h-[85vh] sm:w-auto sm:max-w-[min(1200px,92vw)]" />
           <p id="shot-caption" className="mt-3 text-center text-sm font-semibold text-white">{shot.title}</p>
           <button ref={closeBtn} type="button" onClick={onClose} aria-label="Close"
@@ -206,7 +205,7 @@ export default function Landing() {
       <section id="features" className="scroll-mt-4 py-20 md:py-28">
         <div className="mx-auto max-w-6xl space-y-20 px-4 sm:px-6 md:space-y-28">
           {SHOWCASE.map((f, i) => (
-            <div key={f.title} className="grid items-center gap-8 md:grid-cols-2 md:gap-14">
+            <div key={f.title} className={`grid items-center gap-8 md:gap-12 ${i % 2 ? 'md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]' : 'md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]'}`}>
               <div className={i % 2 ? 'md:order-2' : ''}>
                 <p className="eyebrow text-brand">{f.eyebrow}</p>
                 <h2 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">{f.title}</h2>
@@ -215,7 +214,7 @@ export default function Landing() {
               </div>
               <button type="button" aria-label={`Enlarge: ${f.alt}`} onClick={(e) => { shotButton.current = e.currentTarget; setShot(f) }}
                 className="cursor-zoom-in rounded-2xl text-left focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/40">
-                <img src={f.img} alt={f.alt} width={1200} height={675} loading="lazy" decoding="async"
+                <img src={f.img} alt={f.alt} width={f.w} height={f.h} loading="lazy" decoding="async"
                   className="h-auto w-full rounded-2xl border-2 border-line bg-white shadow-[0_24px_60px_rgba(17,24,39,.12)]" />
               </button>
             </div>
@@ -243,20 +242,22 @@ export default function Landing() {
         </div>
       </section>
 
-      <section id="pricing" aria-labelledby="pricing-h" className="scroll-mt-4 py-20 md:py-28">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6">
-          <SectionTitle eyebrow="// Plans" title="Free and Pro, both in the demo" id="pricing-h">
-            Every feature is in both plans; Pro simply holds more. In the demo, Pro uses test cards, so nothing is ever charged. On your own copy, you set the prices and limits.
-          </SectionTitle>
-          <div className="mt-12 grid max-w-4xl gap-5 md:grid-cols-2">
-            <Plan name="Free" price="$0" per="in the demo" cta="Try Free" items={planList('free')} />
-            <Plan name="Pro" price={`$${PRO_PRICE_PER_USER}`} per="per person, per month, test card" cta="Try Pro with a test card" items={planList('pro')} featured />
-          </div>
-          {SANDBOX && (
-            <p className="mt-6 max-w-4xl text-sm text-sub">
-              Payments here run in Paddle&rsquo;s test mode. Use a test card such as 4242 4242 4242 4242, and no real money moves.
+      <section id="pricing" aria-labelledby="pricing-h" className="scroll-mt-4 py-16 md:py-20">
+        <div className="mx-auto grid max-w-6xl items-start gap-8 px-4 sm:px-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,2fr)] lg:gap-12">
+          <div>
+            <p className="eyebrow text-brand">// Plans</p>
+            <h2 id="pricing-h" className="mt-3 text-2xl font-extrabold tracking-tight sm:text-3xl">Free and Pro, both in the demo</h2>
+            <p className="mt-4 text-[15px] leading-relaxed text-sub">
+              Every feature is in both; Pro simply holds more.{SANDBOX && <> Pro runs on test cards here (try 4242&nbsp;4242&nbsp;4242&nbsp;4242), so nothing is ever charged.</>} On your own copy, you set the prices and limits.
             </p>
-          )}
+            <Link to="/signup" className="mt-5 inline-flex items-center gap-2 font-bold text-brand hover:underline">
+              Try both in the demo <ArrowRight size={17} aria-hidden="true" />
+            </Link>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Plan name="Free" price="$0" per="in the demo" items={planList('free')} />
+            <Plan name="Pro" price={`$${PRO_PRICE_PER_USER}`} per="per person / month · test card" items={planList('pro')} featured />
+          </div>
         </div>
       </section>
 

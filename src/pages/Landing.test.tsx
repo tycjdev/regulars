@@ -1,7 +1,8 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import userEvent from '@testing-library/user-event'
 import Landing from './Landing'
+import { LOOP_END, LOOP_START } from '../components/HeroVideo'
 import { MILESTONES, LINKS } from '../data/roadmap'
 
 describe('Regulars landing page', () => {
@@ -104,6 +105,9 @@ describe('the hero tour video', () => {
     const v = container.querySelector('video')!
     expect(v.muted).toBe(true)
     expect(v.loop).toBe(true)
+    expect(v.currentTime).toBe(LOOP_START)   // the silent loop starts on the app, not the intro
+    v.currentTime = LOOP_END + 0.2; fireEvent.timeUpdate(v)
+    expect(v.currentTime).toBe(LOOP_START)
     expect(v.querySelector('track[kind=captions]')).toHaveAttribute('srclang', 'en')
     expect(screen.getByLabelText('Regulars in one minute: a product tour')).toBe(v)
   })
