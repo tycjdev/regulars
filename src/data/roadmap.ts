@@ -15,7 +15,6 @@ export interface Milestone {
 }
 
 const done = (...texts: string[]): ChecklistItem[] => texts.map((text) => ({ text, done: true }))
-const todo = (...texts: string[]): ChecklistItem[] => texts.map((text) => ({ text, done: false }))
 
 /** The build plan, in order. This is the one master checklist: the landing page, README and blog all point here. */
 export const MILESTONES: Milestone[] = [
@@ -41,8 +40,8 @@ export const MILESTONES: Milestone[] = [
     items: done('Summarize a contact’s history', 'Draft a follow-up email', 'Ask Regulars: questions in your own words', '“Who should I call today?”', 'Saved chats, private to you', 'Hard daily caps on AI cost') },
   { id: 'M10', title: 'Polish', summary: 'Deal owners, forecasts and web forms like a big CRM, plus mobile, onboarding and a help center.', status: 'done',
     items: [...done('Deal owner and a “My deals” switch', 'Why a deal was lost', 'Forecast: what will likely close this month', 'Days in stage and stale-deal flags', 'Saved views', 'Bulk actions on lists', 'Duplicate warning and merge contacts', 'A lead form for your own website', 'Instant page switching (data cache)', 'Mobile pass on every screen', 'Helpful empty states', 'Onboarding tour', 'Help page with “?” links')] },
-  { id: 'M11', title: 'Launch', summary: 'Self-hosting docs, monitoring, a backup kit, and opening the doors.', status: 'now',
-    items: [...done('A product trailer', 'Self-hosting guide', 'Version 1.0.0, shown in the app', 'Public changelog, starting at 1.0.0', 'Error tracking and alerts', 'Hand over a workspace and delete your account', 'Activity log kept 90 days', 'Backup kit and restore guide', 'A product page for business owners', 'A filmed restore drill'), ...todo('Launch day')] },
+  { id: 'M11', title: 'Launch', summary: 'Self-hosting docs, monitoring, a backup kit, and opening the doors.', status: 'done',
+    items: [...done('A product trailer', 'Self-hosting guide', 'Version 1.0.0, shown in the app', 'Public changelog, starting at 1.0.0', 'Error tracking and alerts', 'Hand over a workspace and delete your account', 'Activity log kept 90 days', 'Backup kit and restore guide', 'A product page for business owners', 'A filmed restore drill', 'Launch day')] },
 ]
 
 export const LINKS = {

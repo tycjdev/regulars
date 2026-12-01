@@ -25,7 +25,7 @@ The full checklist, ticked off as each piece ships, is on the live roadmap: **[c
 | M8 | Reports & dashboard (pipeline, wins, win rate, deals by stage, new contacts) | ✅ Done |
 | M9 | AI helpers (contact summaries, follow-up drafts, Ask Regulars chat with saved chats, hard daily cost caps) | ✅ Done |
 | M10 | Polish: deal owners, forecasts, lost reasons, saved views, bulk actions, merge duplicates, web lead form, stage editor, mobile, onboarding, help center | ✅ Done |
-| M11 | Launch: self-hosting docs, monitoring, backup kit | ⏳ Next |
+| M11 | Launch: self-hosting docs, monitoring, backup kit, 1.0.0 | ✅ Done |
 
 ▶ Episode 1 (M0–M3): https://youtu.be/BDO4pfKwZxk
 

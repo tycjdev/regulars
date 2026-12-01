@@ -7,7 +7,7 @@ export type Release = { version: string; date: string | null; title: string; not
 
 export const CHANGELOG: Release[] = [
   {
-    version: '1.0.0', date: null, title: 'Regulars opens its doors',
+    version: '1.0.0', date: '2026-12-01', title: 'Regulars opens its doors',
     notes: [
       'Contacts and companies, with tags, custom fields, import from a spreadsheet and export back out.',
       'A deals board you drag across your own stages, with deal owners, a forecast and quiet-deal flags.',

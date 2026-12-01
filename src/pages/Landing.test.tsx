@@ -60,7 +60,7 @@ describe('the master checklist', () => {
     const m8 = within(screen.getByRole('list', { name: 'Reports & dashboard checklist' })).getAllByRole('listitem')
     expect(m8).toHaveLength(MILESTONES[8].items.length)
     expect(m8[0]).toHaveTextContent('(done)')
-    expect(screen.getByRole('list', { name: 'Launch checklist' })).toHaveTextContent('(to do)')
+    expect(screen.getByRole('list', { name: 'Launch checklist' })).toHaveTextContent('(done)')
   })
 
   it('has items for every milestone, and a finished milestone has every item ticked', () => {
