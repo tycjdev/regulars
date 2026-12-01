@@ -42,9 +42,11 @@ const FAQ = [
   { q: 'Who can see the data in a workspace?', a: 'Only the people invited to it. Each workspace is kept apart by the database itself, and the AI only reads your workspace when you ask it something.' },
 ]
 
-function ExternalLink({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) {
+const ICON_LINK = 'inline-flex h-10 w-10 items-center justify-center rounded-lg text-white/70 hover:bg-white/5 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40'
+
+function ExternalLink({ href, children, className, 'aria-label': label }: { href: string; children: React.ReactNode; className?: string; 'aria-label'?: string }) {
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={className}>
+    <a href={href} target="_blank" rel="noopener noreferrer" className={className} aria-label={label} title={label}>
       {children}
     </a>
   )
@@ -125,7 +127,13 @@ export default function Landing() {
               <a href="#features" className="hidden rounded-lg px-3 py-2 text-white/70 hover:text-white md:inline">Features</a>
               <a href="#pricing" className="hidden rounded-lg px-3 py-2 text-white/70 hover:text-white md:inline">Pricing</a>
               <a href="#faq" className="hidden rounded-lg px-3 py-2 text-white/70 hover:text-white md:inline">Questions</a>
-              <Link to="/login" className="rounded-xl border-2 border-white/20 px-4 py-2 font-bold text-white hover:border-white/50">Log in</Link>
+              <span className="mx-1 hidden h-6 w-px bg-white/15 md:block" aria-hidden="true" />
+              <ExternalLink href={LINKS.github} className={ICON_LINK} aria-label="Regulars on GitHub"><Github size={20} /></ExternalLink>
+              <ExternalLink href={`${LINKS.youtube}?sub_confirmation=1`} className={`${ICON_LINK} hover:text-[#FF3B5C]`} aria-label="Subscribe to TYCJ on YouTube"><Youtube size={22} /></ExternalLink>
+              <ExternalLink href={LINKS.site} className={ICON_LINK} aria-label="tycj.dev">
+                <img src="/brand/tycj-icon.svg" alt="" width={26} height={26} className="rounded-[7px] ring-1 ring-white/25" />
+              </ExternalLink>
+              <Link to="/login" className="ml-1 rounded-xl border-2 border-white/20 px-4 py-2 font-bold text-white hover:border-white/50">Log in</Link>
             </div>
           </nav>
         </header>

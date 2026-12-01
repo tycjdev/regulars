@@ -116,6 +116,15 @@ describe('the hero tour video', () => {
     expect(pricing.compareDocumentPosition(watch) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
+  it('the header links to GitHub, the YouTube channel (subscribe) and tycj.dev, each opening in a new tab', () => {
+    render(<MemoryRouter><Landing /></MemoryRouter>)
+    const header = within(document.querySelector('header')!)
+    expect(header.getByRole('link', { name: 'Regulars on GitHub' })).toHaveAttribute('href', LINKS.github)
+    expect(header.getByRole('link', { name: 'Subscribe to TYCJ on YouTube' })).toHaveAttribute('href', `${LINKS.youtube}?sub_confirmation=1`)
+    expect(header.getByRole('link', { name: 'tycj.dev' })).toHaveAttribute('href', LINKS.site)
+    header.getAllByRole('link').filter((a) => a.getAttribute('target') === '_blank').forEach((a) => expect(a).toHaveAttribute('rel', 'noopener noreferrer'))
+  })
+
   it('only one "Try the live demo" button at the top of the page', () => {
     render(<MemoryRouter><Landing /></MemoryRouter>)
     const header = document.querySelector('header')!
