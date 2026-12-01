@@ -5,6 +5,7 @@ import type { LeadForm, Member } from '../lib/types'
 import { Alert, Button, SelectField, TextField, messageOf } from './ui'
 import { CopyButton } from './CopyButton'
 import { leadSnippet } from '../lib/leadSnippet'
+import { appUrl } from '../lib/appUrl'
 
 /** Settings → website lead form. Owners and admins only. */
 export function LeadFormSettings({ workspaceId, members, me }: { workspaceId: string; members: Member[]; me: string }) {
@@ -34,7 +35,7 @@ export function LeadFormSettings({ workspaceId, members, me }: { workspaceId: st
     void run(async () => { const key = await newLeadKey(workspaceId); setForm((f) => (f ? { ...f, key } : f)) })
   }
 
-  const link = form ? `${window.location.origin}/f/${form.key}` : ''
+  const link = form ? `${appUrl()}/f/${form.key}` : ''
 
   return (
     <section aria-labelledby="lead-h" className="card mt-8 p-6 sm:p-8">

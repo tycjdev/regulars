@@ -228,6 +228,9 @@ export async function removeStage(wsId: string, sid: string) {
   db.stages = db.stages.filter((x) => x.id !== sid)
   reorder(db.stages.filter((x) => x.workspace_id === wsId).sort((a, b) => a.position - b.position)); save(db); await wait(null)
 }
+export async function transferOwnership() { throw new Error('Not in the demo.') }
+export async function deleteWorkspace() { throw new Error('Not in the demo.') }
+export async function deleteMyAccount() { throw new Error('Not in the demo.') }
 export async function mergeContacts(wsId: string, keep: string, other: string) {
   const db = load()
   const k = db.contacts.find((c) => c.id === keep && c.workspace_id === wsId)

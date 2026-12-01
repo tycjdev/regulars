@@ -73,6 +73,8 @@ npm run dev                  # http://localhost:5173
 npm run check                # lint, type check, tests and production build
 ```
 
+To run your own copy on the internet, see [SELF-HOSTING.md](SELF-HOSTING.md).
+
 ## How data stays separate
 
 Each company is a **workspace**. Every table has Postgres **row level security**, so the database itself only returns

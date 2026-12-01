@@ -1,0 +1,69 @@
+# Nightly backup (M11): dump the production database, encrypt it, and keep it in a private bucket
+# (Cloudflare R2 or any S3-compatible storage). It stays off until the secrets below are added under
+# GitHub → Settings → Secrets and variables → Actions. See BACKUPS.md.
+#   SUPABASE_DB_URL        the session pooler connection string (Supabase → Connect), with the database password
+#   BACKUP_PASSPHRASE      a long random passphrase; without it nobody (you included) can open a backup
+#   BACKUP_S3_ENDPOINT     e.g. https://<account-id>.r2.cloudflarestorage.com
+#   BACKUP_S3_BUCKET       e.g. regulars-backups
+#   BACKUP_S3_KEY_ID / BACKUP_S3_SECRET   an access key that can only write to that bucket
+name: Backup
+on:
+  schedule:
+    - cron: '30 19 * * *'   # 3:30 am Manila, the quietest hour
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: backup
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      BACKUP_S3_ENDPOINT: ${{ secrets.BACKUP_S3_ENDPOINT }}
+      BACKUP_S3_BUCKET: ${{ secrets.BACKUP_S3_BUCKET }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET }}
+      AWS_DEFAULT_REGION: auto
+    steps:
+      - name: Is it set up?
+        id: ready
+        run: |
+          missing=""
+          for v in SUPABASE_DB_URL BACKUP_PASSPHRASE BACKUP_S3_ENDPOINT BACKUP_S3_BUCKET AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do
+            [ -n "${!v}" ] || missing="$missing $v"
+          done
+          if [ -n "$missing" ]; then
+            echo "::notice::Backups are off until these secrets are added:$missing (see BACKUPS.md)"
+            echo "on=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "on=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.ready.outputs.on == 'true'
+      - uses: supabase/setup-cli@v1
+        if: steps.ready.outputs.on == 'true'
+        with:
+          version: latest
+      - name: Dump roles, structure and data
+        if: steps.ready.outputs.on == 'true'
+        run: |
+          mkdir -p out
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f out/roles.sql --role-only
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f out/schema.sql
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f out/data.sql --use-copy --data-only
+          for f in out/*.sql; do [ -s "$f" ] || { echo "$f is empty"; exit 1; }; done
+          ls -la out
+      - name: Pack and encrypt
+        if: steps.ready.outputs.on == 'true'
+        run: |
+          name="regulars-$(date -u +%Y-%m-%d-%H%M).tar.gz.gpg"
+          tar -czf - -C out . | gpg --batch --yes --symmetric --cipher-algo AES256 \
+            --passphrase-fd 3 -o "$name" 3<<<"$BACKUP_PASSPHRASE"
+          rm -rf out
+          echo "NAME=$name" >> "$GITHUB_ENV"
+          ls -la "$name"
+      - name: Upload to the bucket
+        if: steps.ready.outputs.on == 'true'
+        run: aws s3 cp "$NAME" "s3://$BACKUP_S3_BUCKET/daily/$NAME" --endpoint-url "$BACKUP_S3_ENDPOINT" --no-progress

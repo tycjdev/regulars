@@ -87,7 +87,7 @@ export default function Activity() {
 
   return (
     <div className="max-w-4xl">
-      <PageHeader eyebrow="// Audit log" title="Activity" help={<HelpLink topic="team" label="the activity log" />} subtitle="Who added, changed or deleted what, written by the database itself. Nobody can edit or erase it." />
+      <PageHeader eyebrow="// Audit log" title="Activity" help={<HelpLink topic="team" label="the activity log" />} subtitle="Who added, changed or deleted what, written by the database itself. Nobody can edit or erase it. Entries are kept for 90 days." />
       {error && <div className="mb-6"><Alert>{error}</Alert></div>}
       <div className="mb-6 flex flex-wrap gap-1.5" role="group" aria-label="Show">
         {FILTERS.map(([k, label]) => (

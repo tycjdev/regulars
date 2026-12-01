@@ -1,12 +1,13 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
+import { appUrl } from '../lib/appUrl'
 
 /**
  * Cloudflare Turnstile: a free bot check on sign-up and log in. Usually invisible; sometimes one click.
  * Its one-time token travels with the request and Supabase checks it with Cloudflare before doing anything.
  * The site key below is public by design. The secret lives only in Supabase.
  */
-const SITE_KEY = '0x4AAAAAAGYdF-1a3EWp_KRL'
-// Cloudflare's official "always passes" key, for localhost and preview links (the real key only works on crm.tycj.dev).
+const SITE_KEY = (import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined)?.trim()
+// Cloudflare's official "always passes" key, for localhost and preview links (the real key only works on the app's own address).
 const TEST_KEY = '1x00000000000000000000AA'
 const SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
 
@@ -48,7 +49,7 @@ export const Turnstile = forwardRef<TurnstileHandle, { onToken: (token: string |
     loadTurnstile().then((t) => {
       if (cancelled || !box.current) return
       widget.current = t.render(box.current, {
-        sitekey: location.hostname === 'crm.tycj.dev' ? SITE_KEY : TEST_KEY,
+        sitekey: SITE_KEY && location.origin === appUrl() ? SITE_KEY : TEST_KEY,
         theme: 'light',
         size: 'flexible',
         callback: (token: string) => cb.current(token),

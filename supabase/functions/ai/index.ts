@@ -24,7 +24,8 @@ import {
   type DealRow, type Seen, type TaskRow,
 } from '../_shared/ask.ts'
 
-const ORIGINS = ['https://crm.tycj.dev', 'http://localhost:5174']
+// APP_URL: the app's public address (a function secret); self-hosters set their own.
+const ORIGINS = [Deno.env.get('APP_URL') ?? 'https://crm.tycj.dev', 'http://localhost:5174']
 const RESTING = 'AI helpers are resting for now. Everything else works as usual; please try again later.'
 
 function cors(req: Request): Record<string, string> {

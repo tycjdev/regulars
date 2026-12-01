@@ -12,6 +12,7 @@ export const routes: RouteObject[] = [{
   children: [
   { path: '/', element: <Landing /> },
   { path: '/f/:key', lazy: page(() => import('./pages/LeadFormPage')) },
+  { path: '/changelog', lazy: page(() => import('./pages/Changelog')) },
   {
     lazy: page(() => import('./pages/AuthRoot')),
     children: [

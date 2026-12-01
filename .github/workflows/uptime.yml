@@ -1,0 +1,23 @@
+# Uptime check (M11): every 15 minutes, is the app up, and does the server + database answer?
+# If a step fails, GitHub emails the repository owner about the failed run. No keys needed:
+# the lead function is public by design, and a made-up form key exercises it without writing anything.
+name: Uptime
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: The app loads
+        run: curl --fail --silent --show-error --max-time 20 -o /dev/null https://crm.tycj.dev/
+      - name: The server and database answer
+        run: |
+          body=$(curl --silent --show-error --max-time 20 -X POST https://annqbknismzsvxbenigf.supabase.co/functions/v1/lead \
+            -H 'content-type: application/json' -d '{"key":"uptime-check"}')
+          echo "$body"
+          echo "$body" | grep -q "taking enquiries"

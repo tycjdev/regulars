@@ -8,6 +8,7 @@ import { Alert, Button, PageHeader, SelectField, TextField, messageOf } from '..
 import { CurrencySelect } from '../../components/CurrencySelect'
 import { LeadFormSettings } from '../../components/LeadFormSettings'
 import { StageEditor } from '../../components/StageEditor'
+import { DangerZone } from '../../components/DangerZone'
 import { useWorkspace } from './WorkspaceLayout'
 import { HelpLink } from '../../components/HelpLink'
 
@@ -98,6 +99,7 @@ export default function Settings() {
       </form>
       {admin && <StageEditor workspaceId={workspace.id} />}
       {admin && user && <LeadFormSettings workspaceId={workspace.id} members={members} me={user.id} />}
+      {user && <DangerZone workspace={workspace} members={members} me={user.id} isOwner={myRole === 'owner'} onChanged={reload} />}
     </div>
   )
 }

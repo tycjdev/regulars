@@ -6,6 +6,7 @@ import { supabase } from './supabase'
 import { browserTimezone } from './format'
 import type { AiChat, AiQuota, ChatRules, AskLink, AskTurn, Billing, Plan, PlanId, Report, Subscription, Usage, Activity, ActivityKind, AuditEntry, Contact, ContactInput, Task, TaskInput, CustomField, Deal, DealInput, LostReason, SavedView, ContactFilters, BulkOp, LeadForm, LeadFormPatch, FieldKind, Stage, Invite, InviteInfo, Member, Organization, OrganizationInput, Role, Workspace } from './types'
 import { AUDIT_PAGE } from './types'
+import { appUrl } from './appUrl'
 
 /* ------------------------------------------------------------------ instant page switching (M10)
  * Lists you opened in the last 30 seconds show at once when you come back to a page. Any change made through this
@@ -134,7 +135,7 @@ export async function acceptInvite(token: string): Promise<string> {
   return data as string
 }
 
-export const inviteLink = (token: string) => `${window.location.origin}/invite/${token}`
+export const inviteLink = (token: string) => `${appUrl()}/invite/${token}`
 
 /* ------------------------------------------------------------------ M2: contacts and organizations */
 
@@ -509,6 +510,28 @@ export async function moveStage(workspaceId: string, id: string, direction: -1 |
 export async function removeStage(workspaceId: string, id: string): Promise<void> {
   forget()
   const { error } = await supabase.rpc('remove_stage', { ws: workspaceId, stage: id })
+  if (error) fail(error)
+}
+
+/* ------------------------------------------------------------------ M11: hand over, delete */
+
+/** Make a teammate the owner; you become an admin. Blocked while Pro is being charged to your card. */
+export async function transferOwnership(workspaceId: string, newOwner: string): Promise<void> {
+  forget()
+  const { error } = await supabase.rpc('transfer_ownership', { ws: workspaceId, new_owner: newOwner })
+  if (error) fail(error)
+}
+
+export async function deleteWorkspace(workspaceId: string): Promise<void> {
+  forget()
+  const { error } = await supabase.rpc('delete_workspace', { ws: workspaceId })
+  if (error) fail(error)
+}
+
+/** Delete your own login. Workspaces only you use go with it; others need a new owner first. */
+export async function deleteMyAccount(): Promise<void> {
+  forget()
+  const { error } = await supabase.rpc('delete_my_account')
   if (error) fail(error)
 }
 

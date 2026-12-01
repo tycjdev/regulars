@@ -1,3 +1,4 @@
+import { VERSION } from '../../lib/version'
 import { useEffect } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { PlayCircle } from 'lucide-react'
@@ -53,7 +54,7 @@ export default function Help() {
     ] },
     { id: 'team', title: 'Team and roles', items: [
       { q: 'What can each role do?', a: <><strong>Owner</strong>: everything, including billing. <strong>Admin</strong>: everything except ownership and adding admins. <strong>Member</strong>: add and change customers, deals and tasks. <strong>Viewer</strong>: look, but not change.</> },
-      { q: 'Who can see what changed?', a: <>Owners and admins see the {go('/activity', 'activity log')}: who added, changed or deleted what. The database writes it, and nobody can edit or erase it.</> },
+      { q: 'Who can see what changed?', a: <>Owners and admins see the {go('/activity', 'activity log')}: who added, changed or deleted what. The database writes it, nobody can edit or erase it, and entries are kept for 90 days.</> },
     ] },
     { id: 'data', title: 'Your data', items: [
       { q: 'Can other businesses see my data?', a: <>No. Every business's data is kept apart by the database itself, not just by the screens, and that's tested on every update.</> },
@@ -90,6 +91,10 @@ export default function Help() {
           </section>
         ))}
       </div>
+
+      <p className="mt-10 font-mono text-xs font-semibold text-mute">
+        Regulars {VERSION} · <Link to="/changelog" className="text-brand hover:underline">What&rsquo;s new</Link>
+      </p>
     </div>
   )
 }
